@@ -1,0 +1,2861 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>المعلّم الذكي AI | سبورة تفاعلية وصوت سعودي وتدريب سريع</title>
+    <!-- تحميل Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- خط عربي عصري وواضح جداً للواجهة والسبورة -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* تنسيقات الخطوط والحركة المخصصة */
+        :root {
+            --font-main: 'Cairo', 'Tajawal', sans-serif;
+        }
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: var(--font-main);
+            background-color: #0b1120;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        /* شريط التمرير الأنيق */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(99, 102, 241, 0.45);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(99, 102, 241, 0.75);
+        }
+
+        /* حاوية السبورة البيضاء */
+        #board-container {
+            position: relative;
+            background: #ffffff;
+            touch-action: none;
+            user-select: none;
+        }
+        #whiteboard-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* مؤشر قلم الذكاء الاصطناعي المتحرك */
+        #ai-pen-cursor {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 30;
+            opacity: 0;
+            transform: translate3d(-100px, -100px, 0);
+            transition: opacity 0.2s ease;
+            will-change: transform;
+        }
+        #ai-pen-cursor.active {
+            opacity: 1;
+        }
+        .pen-tip-glow {
+            position: absolute;
+            left: -7px;
+            top: -7px;
+            width: 14px;
+            height: 14px;
+            border-radius: 9999px;
+            background: radial-gradient(circle, rgba(99,102,241,0.95) 0%, rgba(99,102,241,0.35) 55%, rgba(99,102,241,0) 100%);
+            animation: tipPulse 0.9s infinite ease-in-out;
+        }
+        @keyframes tipPulse {
+            0%, 100% { transform: scale(0.85); opacity: 0.8; }
+            50% { transform: scale(1.4); opacity: 1; }
+        }
+        .pen-body-svg {
+            position: absolute;
+            left: -2px;
+            top: -54px;
+            width: 56px;
+            height: 56px;
+            filter: drop-shadow(0 8px 10px rgba(15, 23, 42, 0.28));
+            transform-origin: bottom left;
+        }
+        #ai-pen-cursor.writing .pen-body-svg {
+            animation: penWriteWiggle 0.26s infinite alternate ease-in-out;
+        }
+        @keyframes penWriteWiggle {
+            0% { transform: rotate(-4deg) translateY(0px); }
+            100% { transform: rotate(3deg) translateY(-2px); }
+        }
+        #ai-pen-badge {
+            position: absolute;
+            left: 44px;
+            top: -48px;
+            white-space: nowrap;
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 3px 9px;
+            border-radius: 9999px;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        /* موجات الصوت الحيّة */
+        .voice-bar {
+            width: 3px;
+            background: linear-gradient(to top, #38bdf8, #818cf8);
+            border-radius: 9999px;
+            animation: voiceWave 0.75s infinite ease-in-out alternate;
+        }
+        .voice-bar:nth-child(2) { animation-delay: 0.15s; }
+        .voice-bar:nth-child(3) { animation-delay: 0.3s; }
+        .voice-bar:nth-child(4) { animation-delay: 0.45s; }
+        @keyframes voiceWave {
+            0% { height: 5px; }
+            100% { height: 18px; }
+        }
+
+        /* حركة ظهور الرسائل والتنبيهات */
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-up {
+            animation: fadeSlideUp 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen h-screen flex flex-col bg-slate-950 text-slate-100 overflow-hidden">
+
+    <!-- ==================== الشريط العلوي ==================== -->
+    <header class="shrink-0 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-3 sm:px-4 py-2.5 z-40">
+        <div class="max-w-[1800px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <!-- الهوية والعنوان -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-500 flex items-center justify-center shadow-lg shadow-indigo-500/25 shrink-0">
+                    <svg class="w-5 h-5 sm:w-6 sm:h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 9.5l2 2 4-4" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white leading-none">المعلّم الذكي <span class="text-indigo-400">AI</span></h1>
+                        <span id="demo-mode-pill" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">وضع محلي</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 hidden sm:block mt-0.5">سبورة يشرح ويرسم عليها الذكاء الاصطناعي ببطء + صوت سعودي واضح</p>
+                </div>
+            </div>
+
+            <!-- أدوات التحكم بالصوت والسرعة والتدريب -->
+            <div class="flex items-center flex-wrap gap-1.5 sm:gap-2">
+                <!-- زر تفعيل/إيقاف الصوت السعودي -->
+                <button id="btn-voice-toggle" onclick="toggleSaudiVoice()"
+                    class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 hover:bg-emerald-500/25 active:scale-95 transition-all"
+                    title="تفعيل أو كتم الشرح الصوتي السعودي">
+                    <span id="voice-icon">🎙️</span>
+                    <span class="hidden sm:inline" id="voice-label">صوت سعودي</span>
+                </button>
+
+                <!-- اختيار نبرة الصوت -->
+                <select id="voice-select" onchange="changeVoiceProfile(this.value)"
+                    class="bg-slate-800/90 border border-slate-700/80 text-slate-200 text-xs font-semibold rounded-xl px-2 sm:px-2.5 py-1.5 sm:py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer max-w-[130px] sm:max-w-none"
+                    title="اختر نبرة الصوت السعودي">
+                    <option value="Sulafat" selected>سعودي دافئ وحلو</option>
+                    <option value="Algieba">خليجي سلس وهادئ</option>
+                    <option value="Achird">سعودي شبابي ودود</option>
+                    <option value="Orus">أستاذ سعودي رزين</option>
+                    <option value="Despina">أستاذة سعودية ناعمة</option>
+                </select>
+
+                <!-- زر تجربة الصوت -->
+                <button onclick="testSaudiVoice()"
+                    class="px-2.5 py-1.5 sm:py-2 rounded-xl text-xs font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/35 hover:bg-indigo-500/25 active:scale-95 transition-all"
+                    title="استمع لعينة من الصوت السعودي الآن">
+                    🔊 <span class="hidden md:inline">جرّب الصوت</span>
+                </button>
+
+                <!-- زر التدريب السريع -->
+                <button id="btn-train-modal" onclick="openTrainingModal()"
+                    class="flex items-center gap-1.5 px-3 py-1.5 sm:py-2 rounded-xl text-xs font-extrabold bg-gradient-to-l from-amber-500 to-orange-500 text-slate-950 shadow-md shadow-amber-500/20 hover:brightness-110 active:scale-95 transition-all">
+                    <span>⚡</span>
+                    <span>تدريب سريع</span>
+                </button>
+
+                <!-- شارة النقاط -->
+                <div id="xp-badge" class="hidden md:flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-amber-300" title="نقاط التدريب">
+                    <span>🏆</span>
+                    <span id="xp-count">0</span>
+                    <span class="text-[10px] text-slate-400">XP</span>
+                </div>
+
+                <!-- زر الإعدادات / مفتاح API للملف المحمّل -->
+                <button id="btn-settings-modal" onclick="openSettingsModal()"
+                    class="p-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-700/80 active:scale-95 transition-all text-xs"
+                    title="إعدادات الاتصال ومفتاح Gemini API (للملف المحمّل)">
+                    🔑
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== تبويبات الجوال (السبورة / الدردشة) ==================== -->
+    <div class="lg:hidden shrink-0 grid grid-cols-2 bg-slate-900 border-b border-slate-800 p-1.5 gap-1.5">
+        <button id="tab-board" onclick="switchMobileTab('board')"
+            class="py-2 rounded-xl text-xs font-extrabold bg-indigo-600 text-white shadow-sm transition-all">
+            🎨 السبورة الذكية
+        </button>
+        <button id="tab-chat" onclick="switchMobileTab('chat')"
+            class="py-2 rounded-xl text-xs font-bold bg-slate-800/80 text-slate-300 hover:text-white transition-all">
+            💬 الدردشة والشرح
+        </button>
+    </div>
+
+    <!-- ==================== المحتوى الرئيسي (السبورة + الدردشة) ==================== -->
+    <main class="flex-1 min-h-0 flex flex-col lg:flex-row gap-3 p-2.5 sm:p-3 max-w-[1800px] w-full mx-auto overflow-hidden">
+
+        <!-- ========== قسم السبورة الذكية ========== -->
+        <section id="panel-board" class="flex-1 lg:flex-[1.75] min-h-0 flex flex-col bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
+            <!-- شريط أدوات السبورة العلوي -->
+            <div class="shrink-0 bg-slate-900 border-b border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <!-- اختيار سرعة الشرح -->
+                    <div class="flex items-center gap-1.5 bg-slate-800/90 border border-slate-700/70 rounded-xl px-2 py-1">
+                        <span class="text-[11px] text-slate-400 font-semibold hidden sm:inline">السرعة:</span>
+                        <select id="speed-select" onchange="changePacingSpeed(this.value)"
+                            class="bg-transparent text-xs font-bold text-indigo-300 focus:outline-none cursor-pointer">
+                            <option value="slow" selected>🐢 بطيء وهادئ</option>
+                            <option value="step">👆 خطوة بخطوة</option>
+                            <option value="normal">⚡ عادي</option>
+                        </select>
+                    </div>
+
+                    <!-- أزرار التحكم بالعرض الحي -->
+                    <button id="btn-pause-resume" onclick="togglePauseResume()" disabled
+                        class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-all">
+                        ⏸️ إيقاف مؤقت
+                    </button>
+
+                    <button id="btn-replay" onclick="replayLastLesson()" disabled
+                        class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-all"
+                        title="إعادة رسم وشرح آخر درس من البداية">
+                        🔄 إعادة
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                    <!-- زر اختياري لإظهار الرسم اليدوي -->
+                    <button id="btn-toggle-manual" onclick="toggleManualTools()"
+                        class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-400 border border-slate-700 hover:text-white hover:bg-slate-700 active:scale-95 transition-all"
+                        title="إظهار أو إخفاء أدوات الرسم اليدوي الاختيارية">
+                        ✏️ رسم يدوي
+                    </button>
+
+                    <!-- زر مسح السبورة -->
+                    <button onclick="clearBoard(true)"
+                        class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-rose-500/10 text-rose-300 border border-rose-500/30 hover:bg-rose-500/20 active:scale-95 transition-all">
+                        🗑️ مسح
+                    </button>
+                </div>
+            </div>
+
+            <!-- شريط أدوات الرسم اليدوي (مخفي افتراضياً لأن الـ AI هو من يرسم) -->
+            <div id="manual-tools-bar" class="hidden shrink-0 bg-slate-800/90 border-b border-slate-700 px-3 py-1.5 flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-[11px] font-bold text-slate-300">أدواتك اليدوية:</span>
+                    <button onclick="setManualTool('pen')" id="tool-pen" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white">قلم</button>
+                    <button onclick="setManualTool('eraser')" id="tool-eraser" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-700 text-slate-300">ممحاة</button>
+                    <div class="flex items-center gap-1.5 mr-1">
+                        <button onclick="setManualColor('#1e293b')" class="w-5 h-5 rounded-full bg-slate-800 border-2 border-white"></button>
+                        <button onclick="setManualColor('#2563eb')" class="w-5 h-5 rounded-full bg-blue-600 border-2 border-white/60"></button>
+                        <button onclick="setManualColor('#dc2626')" class="w-5 h-5 rounded-full bg-red-600 border-2 border-white/60"></button>
+                        <button onclick="setManualColor('#16a34a')" class="w-5 h-5 rounded-full bg-green-600 border-2 border-white/60"></button>
+                    </div>
+                </div>
+                <button onclick="askAiAboutMyDrawing()"
+                    class="px-3 py-1 rounded-lg text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30">
+                    🔍 اشرح ما رسمته
+                </button>
+            </div>
+
+            <!-- منطقة الكانفاس (السبورة البيضاء + قلم الـ AI + شاشة الترحيب) -->
+            <div id="board-container" class="flex-1 min-h-0 relative overflow-hidden">
+                <canvas id="whiteboard-canvas"></canvas>
+
+                <!-- مؤشر قلم الذكاء الاصطناعي الاحترافي -->
+                <div id="ai-pen-cursor" aria-hidden="true">
+                    <div class="pen-tip-glow"></div>
+                    <svg class="pen-body-svg" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <!-- جسم القلم الذكي -->
+                        <path d="M8 56L15 39L47 7C49.5 4.5 53.5 4.5 56 7L57 8C59.5 10.5 59.5 14.5 57 17L25 49L8 56Z" fill="url(#penGrad)" stroke="#1e1b4b" stroke-width="2.2" stroke-linejoin="round"/>
+                        <!-- حلقة مضيئة -->
+                        <path d="M41 13L51 23" stroke="#e0e7ff" stroke-width="3.5" stroke-linecap="round"/>
+                        <!-- سن القلم -->
+                        <path d="M8 56L12.5 45.5L18.5 51.5L8 56Z" fill="#0f172a"/>
+                        <circle cx="8" cy="56" r="2.6" fill="#6366f1"/>
+                        <defs>
+                            <linearGradient id="penGrad" x1="12" y1="52" x2="56" y2="8" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#4f46e5"/>
+                                <stop offset="0.55" stop-color="#7c3aed"/>
+                                <stop offset="1" stop-color="#38bdf8"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                    <div id="ai-pen-badge">AI يكتب...</div>
+                </div>
+
+                <!-- شاشة الترحيب التفاعلية عندما تكون السبورة فارغة -->
+                <div id="board-welcome" class="absolute inset-0 flex items-center justify-center p-4 bg-white/85 backdrop-blur-[2px] z-20 transition-opacity duration-300">
+                    <div class="max-w-lg w-full text-center bg-white border border-slate-200/90 rounded-3xl p-5 sm:p-7 shadow-xl shadow-slate-900/10">
+                        <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-2xl shadow-lg shadow-indigo-500/25">
+                            🖋️
+                        </div>
+                        <h2 class="text-lg sm:text-xl font-black text-slate-800 mb-1.5">الذكاء الاصطناعي يرسم ويشرح لك بهدوء!</h2>
+                        <p class="text-xs sm:text-sm text-slate-500 leading-relaxed mb-5">
+                            لا تشيل هم الرسم — بس اكتب أي درس أو مسألة في الدردشة، أو اضغط على أحد الدروس الجاهزة وبتشوف <strong class="text-indigo-600">قلم AI</strong> يكتب ويرسم خطوة بخطوة مع <strong class="text-emerald-600">شرح صوتي سعودي واضح</strong>.
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-right">
+                            <button onclick="startQuickLesson('pythagoras')"
+                                class="group flex items-center gap-2.5 p-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 transition-all active:scale-[0.98]">
+                                <span class="text-xl shrink-0">📐</span>
+                                <div>
+                                    <div class="text-xs font-extrabold text-indigo-900">نظرية فيثاغورس</div>
+                                    <div class="text-[11px] text-indigo-600/80">مثلث قائم + معادلة بالرسم</div>
+                                </div>
+                            </button>
+                            <button onclick="startQuickLesson('algebra')"
+                                class="group flex items-center gap-2.5 p-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition-all active:scale-[0.98]">
+                                <span class="text-xl shrink-0">🧮</span>
+                                <div>
+                                    <div class="text-xs font-extrabold text-emerald-900">حل معادلة جبرية</div>
+                                    <div class="text-[11px] text-emerald-700/80">شرح 2x + 4 = 12 خطوة بخطوة</div>
+                                </div>
+                            </button>
+                            <button onclick="startQuickLesson('photosynthesis')"
+                                class="group flex items-center gap-2.5 p-3 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200/80 transition-all active:scale-[0.98]">
+                                <span class="text-xl shrink-0">🌿</span>
+                                <div>
+                                    <div class="text-xs font-extrabold text-amber-900">البناء الضوئي</div>
+                                    <div class="text-[11px] text-amber-700/80">مخطط أسهم مبسّط للعلوم</div>
+                                </div>
+                            </button>
+                            <button onclick="startQuickLesson('ai_basics')"
+                                class="group flex items-center gap-2.5 p-3 rounded-2xl bg-sky-50 hover:bg-sky-100 border border-sky-200/80 transition-all active:scale-[0.98]">
+                                <span class="text-xl shrink-0">🤖</span>
+                                <div>
+                                    <div class="text-xs font-extrabold text-sky-900">كيف يعمل الذكاء الاصطناعي؟</div>
+                                    <div class="text-[11px] text-sky-700/80">خريطة تدفق سهلة وممتعة</div>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- شريط الشرح الحي المتزامن أسفل السبورة -->
+            <div id="board-caption-bar" class="shrink-0 bg-slate-900 border-t border-slate-800 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <span id="caption-step-badge" class="shrink-0 px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                        جاهز للشرح
+                    </span>
+                    <!-- موجات الصوت المتحركة -->
+                    <div id="voice-waves" class="hidden shrink-0 items-end gap-0.5 h-5 px-1">
+                        <div class="voice-bar"></div>
+                        <div class="voice-bar"></div>
+                        <div class="voice-bar"></div>
+                        <div class="voice-bar"></div>
+                    </div>
+                    <p id="caption-text" class="text-xs sm:text-sm font-semibold text-slate-200 truncate">
+                        اطلب أي موضوع في الدردشة وسيرسمه الذكاء الاصطناعي ويشرحه لك بصوت سعودي واضح...
+                    </p>
+                </div>
+
+                <!-- زر الانتقال للخطوة التالية (يظهر في وضع خطوة بخطوة) -->
+                <button id="btn-next-step" onclick="triggerNextStep()"
+                    class="hidden shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-gradient-to-l from-indigo-500 to-violet-500 text-white shadow-md shadow-indigo-500/30 hover:brightness-110 active:scale-95 transition-all animate-pulse">
+                    الخطوة التالية ⬅️
+                </button>
+            </div>
+        </section>
+
+        <!-- ========== قسم الدردشة الذكية ========== -->
+        <section id="panel-chat" class="hidden lg:flex lg:flex-1 min-h-0 flex-col bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
+            <!-- رأس الدردشة -->
+            <div class="shrink-0 bg-slate-900 border-b border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400/60"></span>
+                    <h2 class="text-xs sm:text-sm font-extrabold text-white">الدردشة مع المعلّم الذكي</h2>
+                </div>
+                <label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-300 cursor-pointer select-none bg-slate-800/90 px-2.5 py-1 rounded-xl border border-slate-700/70">
+                    <input id="auto-draw-toggle" type="checkbox" checked class="accent-indigo-500 w-3.5 h-3.5 rounded cursor-pointer">
+                    <span>🎨 رسم تلقائي</span>
+                </label>
+            </div>
+
+            <!-- قائمة الرسائل -->
+            <div id="chat-messages" class="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3">
+                <!-- رسالة ترحيب أولية -->
+                <div class="flex items-start gap-2.5 animate-fade-up">
+                    <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-sm shrink-0 shadow-md">🤖</div>
+                    <div class="bg-slate-800/90 border border-slate-700/80 rounded-2xl rounded-tr-sm p-3 max-w-[88%] text-xs sm:text-sm leading-relaxed text-slate-200">
+                        <p>يا هلا ومرحبا بك! معك <strong class="text-indigo-300">المعلّم الذكي</strong>.</p>
+                        <p class="mt-1 text-slate-300">اكتب لي أي سؤال أو درس (رياضيات، علوم، برمجة، فيزياء، أو أي موضوع)، وأبشر برسمه لك ببطء على السبورة وشرحه خطوة بخطوة بصوت سعودي واضح!</p>
+                        <div class="mt-2.5 flex flex-wrap gap-1.5">
+                            <button onclick="sendSuggestedPrompt('اشرح لي قانون أوم في الفيزياء بالرسم ببطء')" class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition-all">⚡ قانون أوم</button>
+                            <button onclick="sendSuggestedPrompt('ارسم لي خريطة ذهنية لطريقة المذاكرة الذكية')" class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition-all">🧠 خريطة ذهنية</button>
+                            <button onclick="sendSuggestedPrompt('اشرح لي الفرق بين المساحة والمحيط بمثال سهل')" class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-all">📏 المساحة والمحيط</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- شريط الحالة أثناء التفكير -->
+            <div id="chat-status" class="hidden shrink-0 px-4 py-1.5 bg-indigo-500/10 border-t border-indigo-500/20 text-xs font-bold text-indigo-300 flex items-center gap-2">
+                <span class="inline-block w-2 h-2 rounded-full bg-indigo-400 animate-ping"></span>
+                <span>المعلّم الذكي يجهّز الشرح والرسم على السبورة...</span>
+            </div>
+
+            <!-- نموذج إرسال الرسائل -->
+            <form id="chat-form" onsubmit="handleChatSubmit(event)" class="shrink-0 bg-slate-900 border-t border-slate-800 p-2.5 sm:p-3">
+                <div class="flex items-end gap-2">
+                    <textarea id="chat-input" rows="1"
+                        placeholder="اسأل المعلّم الذكي عن أي درس ليرسمه ويشرحه لك..."
+                        class="flex-1 bg-slate-800/95 border border-slate-700/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-slate-400 resize-none focus:outline-none max-h-28"
+                        onkeydown="handleChatKeydown(event)"></textarea>
+                    <button id="btn-send" type="submit"
+                        class="shrink-0 h-10 px-4 rounded-2xl bg-gradient-to-l from-indigo-600 to-violet-600 hover:brightness-110 active:scale-95 text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-indigo-600/25 transition-all flex items-center gap-1.5">
+                        <span>إرسال</span>
+                        <svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7"/>
+                        </svg>
+                    </button>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    <!-- ==================== نافذة التدريب السريع ==================== -->
+    <div id="training-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-slate-900 border border-slate-700/90 rounded-3xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-fade-up">
+            <!-- رأس النافذة -->
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/95">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-xl">⚡</span>
+                    <div>
+                        <h3 class="text-sm sm:text-base font-black text-white">التدريب السريع التفاعلي</h3>
+                        <p class="text-[11px] text-slate-400">اختبر فهمك بسرعة أو تحدّ نفسك بمسألة يرسمها الذكاء الاصطناعي</p>
+                    </div>
+                </div>
+                <button onclick="closeTrainingModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center font-bold">✕</button>
+            </div>
+
+            <!-- محتوى التدريب -->
+            <div class="p-5 overflow-y-auto flex-1">
+                <!-- 1. شاشة إعداد التدريب -->
+                <div id="train-setup-view" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1.5">وش الموضوع اللي تبي تتدرب عليه؟</label>
+                        <input id="train-topic-input" type="text" placeholder="مثال: نظرية فيثاغورس، المعادلات، البناء الضوئي، البرمجة..."
+                            class="w-full bg-slate-800 border border-slate-700 focus:border-indigo-500 rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-400 focus:outline-none">
+                        <div class="flex flex-wrap gap-1.5 mt-2">
+                            <button onclick="setTrainTopic('نظرية فيثاغورس')" class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">📐 فيثاغورس</button>
+                            <button onclick="setTrainTopic('المعادلات الجبرية البسيطة')" class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">🧮 المعادلات</button>
+                            <button onclick="setTrainTopic('البناء الضوئي والنباتات')" class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">🌿 العلوم</button>
+                            <button onclick="setTrainTopic('أساسيات الذكاء الاصطناعي')" class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">🤖 الذكاء الاصطناعي</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <button onclick="startQuickQuiz()"
+                            class="p-4 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 hover:brightness-110 text-right shadow-lg shadow-indigo-600/20 active:scale-[0.98] transition-all">
+                            <div class="text-xl mb-1.5">🎯</div>
+                            <div class="text-sm font-black text-white">5 أسئلة سريعة</div>
+                            <div class="text-[11px] text-indigo-100/90 mt-0.5">اختيارات + تلميح فوري + شرح بالرسم لأي سؤال</div>
+                        </button>
+                        <button onclick="startBoardChallenge()"
+                            class="p-4 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 hover:brightness-110 text-right shadow-lg shadow-amber-500/20 active:scale-[0.98] transition-all">
+                            <div class="text-xl mb-1.5">🎬</div>
+                            <div class="text-sm font-black text-slate-950">تحدي السبورة (AI يرسم)</div>
+                            <div class="text-[11px] text-slate-900/90 mt-0.5">يرسم لك المسألة ببطء وتجاوب أنت أو تطلب الحل</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2. شاشة التحميل -->
+                <div id="train-loading-view" class="hidden py-12 text-center space-y-3">
+                    <div class="w-12 h-12 mx-auto rounded-full border-4 border-indigo-500/30 border-t-indigo-500 animate-spin"></div>
+                    <p class="text-sm font-bold text-indigo-300">جاري تجهيز أسئلة التدريب السريع...</p>
+                </div>
+
+                <!-- 3. شاشة الأسئلة -->
+                <div id="train-quiz-view" class="hidden space-y-4">
+                    <div class="flex items-center justify-between text-xs font-bold">
+                        <span id="quiz-progress-text" class="text-indigo-300">السؤال 1 من 5</span>
+                        <span id="quiz-streak-text" class="text-amber-300">🔥 سلسلة: 0</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="quiz-progress-bar" class="h-full bg-gradient-to-l from-indigo-500 to-sky-400 transition-all duration-300" style="width: 20%"></div>
+                    </div>
+
+                    <div id="quiz-question-box" class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 text-sm sm:text-base font-extrabold text-white leading-relaxed"></div>
+
+                    <div id="quiz-options" class="space-y-2"></div>
+
+                    <div id="quiz-feedback" class="hidden rounded-2xl p-3.5 text-xs sm:text-sm font-semibold leading-relaxed"></div>
+
+                    <div class="flex items-center justify-between flex-wrap gap-2 pt-2">
+                        <div class="flex items-center gap-2">
+                            <button id="btn-quiz-hint" onclick="showQuizHint()"
+                                class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 text-amber-300 border border-amber-500/30 hover:bg-slate-700">
+                                💡 تلميح
+                            </button>
+                            <button id="btn-quiz-draw" onclick="explainCurrentQuizOnBoard()"
+                                class="px-3 py-2 rounded-xl text-xs font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/35 hover:bg-indigo-500/25">
+                                🎨 اشرحه بالرسم
+                            </button>
+                        </div>
+                        <button id="btn-quiz-next" onclick="nextQuizQuestion()"
+                            class="hidden px-4 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-500 text-white">
+                            السؤال التالي ⬅️
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4. شاشة النتيجة -->
+                <div id="train-result-view" class="hidden text-center py-6 space-y-4">
+                    <div class="text-5xl">🏆</div>
+                    <h4 id="quiz-result-title" class="text-xl font-black text-white">كفو! نتيجة رائعة</h4>
+                    <p id="quiz-result-summary" class="text-sm text-slate-300"></p>
+                    <div class="flex items-center justify-center gap-3 pt-2">
+                        <button onclick="resetTrainingViews()" class="px-4 py-2.5 rounded-2xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-500 text-white">تدريب جديد ⚡</button>
+                        <button onclick="closeTrainingModal()" class="px-4 py-2.5 rounded-2xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200">العودة للسبورة</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== نافذة الإعدادات ومفتاح API والصوت للملف المحمّل ==================== -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-slate-900 border border-slate-700/90 rounded-3xl max-w-md w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-fade-up">
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between shrink-0">
+                <h3 class="text-sm sm:text-base font-black text-white flex items-center gap-2">🔑 إعدادات المنصة والصوت</h3>
+                <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center font-bold">✕</button>
+            </div>
+            <div class="p-5 space-y-4 overflow-y-auto flex-1">
+                <p class="text-xs text-slate-300 leading-relaxed bg-slate-800/70 border border-slate-700/70 rounded-2xl p-3">
+                    عند <strong class="text-indigo-300">تحميل ملف HTML</strong> وفتحه على جهازك: يعمل <strong class="text-emerald-300">الصوت السعودي المحلي (ar-SA)</strong> تلقائياً بدون مفتاح، وإذا أضفت مفتاح <strong class="text-indigo-300">Gemini API المجاني</strong> هنا سيعمل <strong class="text-sky-300">صوت الذكاء الاصطناعي السعودي الفائق</strong> والدردشة الكاملة!
+                </p>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1.5">مفتاح Gemini API (لتشغيل الذكاء الاصطناعي والصوت الفائق على الملف المحمّل)</label>
+                    <input id="api-key-input" type="password" placeholder="AIzaSy..."
+                        class="w-full bg-slate-800 border border-slate-700 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none" dir="ltr">
+                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer"
+                        class="inline-block mt-1.5 text-[11px] font-bold text-indigo-400 hover:underline">
+                        🔗 احصل على مفتاح Gemini مجاني من Google AI Studio
+                    </a>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1.5">نموذج الذكاء الاصطناعي</label>
+                    <select id="model-select" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none">
+                        <option value="gemini-3-flash-preview">gemini-3-flash-preview (افتراضي)</option>
+                        <option value="gemini-2.5-flash">gemini-2.5-flash (بديل للمفاتيح الشخصية)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1.5">محرك الصوت السعودي</label>
+                    <select id="voice-engine-select" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none">
+                        <option value="auto">تلقائي (صوت Gemini السعودي الفائق + احتياطي محلي فوري)</option>
+                        <option value="browser_sa">الصوت السعودي المحلي بالمتصفح (يعمل بدون مفتاح API)</option>
+                    </select>
+                    <p id="voice-status-note" class="text-[11px] text-emerald-300/90 mt-1.5 leading-relaxed"></p>
+                </div>
+
+                <label class="flex items-center justify-between p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 cursor-pointer">
+                    <div>
+                        <div class="text-xs font-extrabold text-amber-300">🧪 الوضع التجريبي المحلي (بدون إنترنت/مفتاح)</div>
+                        <div class="text-[11px] text-slate-400">يسمح بتجربة الدروس الجاهزة والتدريب فوراً بدون اتصال</div>
+                    </div>
+                    <input id="demo-mode-checkbox" type="checkbox" class="accent-amber-500 w-4 h-4">
+                </label>
+
+                <div class="flex items-center justify-end gap-2 pt-1">
+                    <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-300">إلغاء</button>
+                    <button onclick="saveSettings()" class="px-5 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md">حفظ الإعدادات</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- حاوية الإشعارات الأنيقة (بديل alert) -->
+    <div id="toast-container" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+    <!-- ==================== البرمجة الكاملة للمنصة ==================== -->
+    <script>
+        /* =========================================================================
+           1. إعدادات النظام وحالة التطبيق المركزية
+        ========================================================================= */
+        const VIRTUAL_W = 1000;
+        const VIRTUAL_H = 620;
+        const DEFAULT_API_KEY = ""; // يُترك فارغاً ليتم حقنه تلقائياً داخل المعاينة
+
+        const appState = {
+            api: {
+                userKey: '',
+                model: 'gemini-3-flash-preview',
+                demoMode: false
+            },
+            board: {
+                canvas: null,
+                ctx: null,
+                scale: 1,
+                offsetX: 0,
+                offsetY: 0,
+                elements: [],       // عناصر الذكاء الاصطناعي المرسومة
+                userStrokes: [],    // خطوط الرسم اليدوي الاختياري
+                lastCommands: [],   // آخر خطة رسم لإعادة العرض
+                isDrawingManual: false,
+                manualEnabled: false,
+                manualTool: 'pen',
+                manualColor: '#2563eb',
+                currentStroke: null
+            },
+            pacing: {
+                speed: 'slow',      // slow | step | normal
+                isAnimating: false,
+                isPaused: false,
+                runId: 0,
+                stepResolver: null,
+                pauseResolvers: []
+            },
+            voice: {
+                enabled: true,
+                engine: 'auto',                  // auto | browser_sa
+                voiceName: 'Sulafat',
+                currentAudio: null,
+                currentUtterance: null,
+                audioCache: new Map(),
+                ttsQueue: Promise.resolve(),
+                cachedBrowserVoices: [],
+                sessionFallbackToBrowser: false, // يمنع تبديل الصوت عشوائياً وسط الدرس عند عدم توفر المفتاح
+                notifiedFallback: false
+            },
+            chat: {
+                history: [],
+                isSending: false
+            },
+            training: {
+                xp: 0,
+                topic: '',
+                questions: [],
+                currentIndex: 0,
+                score: 0,
+                streak: 0,
+                answered: false,
+                activeChallengeSolution: null
+            }
+        };
+
+        /* =========================================================================
+           2. دوال مساعدة (الإشعارات، التوقف، الأرقام العربية، نقاط الاتصال)
+        ========================================================================= */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const palette = {
+                info: 'bg-slate-900/95 border-indigo-500/40 text-slate-100',
+                success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100',
+                warn: 'bg-amber-950/95 border-amber-500/50 text-amber-100',
+                error: 'bg-rose-950/95 border-rose-500/50 text-rose-100'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border text-xs font-bold shadow-xl animate-fade-up ${palette[type] || palette.info}`;
+            el.textContent = message;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(6px)';
+                el.style.transition = 'all 0.25s ease';
+                setTimeout(() => el.remove(), 260);
+            }, 3400);
+        }
+
+        function getActiveApiKey() {
+            return (appState.api.userKey || DEFAULT_API_KEY || '').trim();
+        }
+
+        function getGeminiTextEndpoint() {
+            const key = getActiveApiKey();
+            const model = appState.api.model || 'gemini-3-flash-preview';
+            return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+        }
+
+        function getGeminiTtsEndpoint() {
+            const key = getActiveApiKey();
+            return `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(key)}`;
+        }
+
+        /**
+         * استدعاء fetch مع إعادة محاولة ذكية (Exponential Backoff)
+         * يتوقف فوراً عند أخطاء المفتاح 400/401/403 بدون انتظار طويل
+         */
+        async function fetchWithRetry(url, options, maxRetries = 3) {
+            let delay = 1000;
+            for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.ok) {
+                        return await response.json();
+                    }
+                    // أخطاء المصادقة أو المفتاح المفقود: لا نكرر المحاولة
+                    if (response.status === 400 || response.status === 401 || response.status === 403) {
+                        const errBody = await response.text().catch(() => '');
+                        const err = new Error(`API_AUTH_ERROR_${response.status}`);
+                        err.status = response.status;
+                        err.details = errBody;
+                        throw err;
+                    }
+                    if (attempt === maxRetries) {
+                        throw new Error(`HTTP_${response.status}`);
+                    }
+                } catch (err) {
+                    if (err && (err.status === 400 || err.status === 401 || err.status === 403)) {
+                        throw err;
+                    }
+                    if (attempt === maxRetries) throw err;
+                }
+                await new Promise(r => setTimeout(r, delay));
+                delay *= 2;
+            }
+            throw new Error('MAX_RETRIES_EXCEEDED');
+        }
+
+        /* =========================================================================
+           3. محرك الصوت السعودي الطبيعي والثابت (Gemini 2.5 Flash TTS)
+              مع تحويل الأرقام والرموز الرياضية إلى كلمات عربية صافية قبل النطق
+        ========================================================================= */
+        function numberToArabicSpeech(numStr) {
+            const n = parseInt(numStr, 10);
+            if (isNaN(n)) return numStr;
+            if (n === 0) return 'صفر';
+
+            const ones = ['', 'واحد', 'اثنين', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة'];
+            const teens = ['عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
+            const tens = ['', 'عشرة', 'عشرين', 'ثلاثين', 'أربعين', 'خمسين', 'ستين', 'سبعين', 'ثمانين', 'تسعين'];
+            const hundreds = ['', 'مية', 'ميتين', 'ثلاثمية', 'أربعمية', 'خمسمية', 'ستمية', 'سبعمية', 'ثمانمية', 'تسعمية'];
+
+            function convertBelow1000(val) {
+                if (val === 0) return '';
+                const parts = [];
+                const h = Math.floor(val / 100);
+                const rem = val % 100;
+                if (h > 0) parts.push(hundreds[h]);
+                if (rem > 0) {
+                    if (rem < 10) {
+                        parts.push(ones[rem]);
+                    } else if (rem < 20) {
+                        parts.push(teens[rem - 10]);
+                    } else {
+                        const o = rem % 10;
+                        const t = Math.floor(rem / 10);
+                        if (o > 0) parts.push(`${ones[o]} و${tens[t]}`);
+                        else parts.push(tens[t]);
+                    }
+                }
+                return parts.join(' و');
+            }
+
+            if (n < 1000) return convertBelow1000(n);
+            if (n < 1000000) {
+                const th = Math.floor(n / 1000);
+                const rem = n % 1000;
+                let thWord = '';
+                if (th === 1) thWord = 'ألف';
+                else if (th === 2) thWord = 'ألفين';
+                else if (th <= 10) thWord = `${ones[th]} آلاف`;
+                else thWord = `${convertBelow1000(th)} ألف`;
+                return rem > 0 ? `${thWord} و${convertBelow1000(rem)}` : thWord;
+            }
+            return String(n);
+        }
+
+        /**
+         * تنظيف النص وتحويل الأرقام والرموز والمختصرات الإنجليزية إلى نطق عربي سعودي صافٍ
+         * يمنع تماماً تغيّر الصوت أو نبرة الترجمة الآلية أثناء قراءة المعادلات
+         */
+        function cleanTextForSpeech(rawText) {
+            let text = String(rawText || '')
+                .replace(/```[\s\S]*?```/g, ' ')
+                .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+                .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}✓✔✗✘•●◆■▲◀▶⬅➡]/gu, ' ')
+                .replace(/[*_#`~>"'«»\[\]{}()]/g, ' ');
+
+            // استبدال المختصرات الإنجليزية بعربية طبيعية
+            const acronyms = [
+                [/\bAI\b/gi, 'الذكاء الاصطناعي'],
+                [/\bCO2\b/gi, 'ثاني أكسيد الكربون'],
+                [/\bH2O\b/gi, 'الماء'],
+                [/\bO2\b/gi, 'الأكسجين'],
+                [/\bAPI\b/gi, 'الربط البرمجي'],
+                [/\bHTML\b/gi, 'صفحة الويب'],
+                [/\bXP\b/gi, 'نقطة']
+            ];
+            for (const [regex, rep] of acronyms) {
+                text = text.replace(regex, ` ${rep} `);
+            }
+
+            const varMap = { x: 'إكس', y: 'واي', z: 'زد', a: 'إي', b: 'بي', c: 'سي', v: 'في', i: 'آي', r: 'آر', n: 'إن' };
+
+            // المتغيرات الملتصقة بالأرقام مثل 2x
+            text = text.replace(/(\d+)\s*([xyzabcvirn])\b/gi, (_, num, v) => {
+                return ` ${numberToArabicSpeech(num)} ${varMap[v.toLowerCase()] || ''} `;
+            });
+
+            // الرموز الرياضية والأعداد
+            text = text
+                .replace(/²/g, ' تربيع ')
+                .replace(/³/g, ' تكعيب ')
+                .replace(/√/g, ' جذر ')
+                .replace(/π/g, ' باي ')
+                .replace(/=/g, ' يساوي ')
+                .replace(/\+/g, ' زائد ')
+                .replace(/×/g, ' ضرب ')
+                .replace(/÷/g, ' تقسيم ')
+                .replace(/(\d+)\s*-\s*(\d+)/g, '$1 ناقص $2')
+                .replace(/(\d+)\s*%/g, (_, num) => ` ${numberToArabicSpeech(num)} بالميّة `)
+                .replace(/(\d+)\.(\d+)/g, (_, a, b) => ` ${numberToArabicSpeech(a)} فاصلة ${numberToArabicSpeech(b)} `)
+                .replace(/\d+/g, (num) => ` ${numberToArabicSpeech(num)} `);
+
+            // المتغيرات المفردة
+            text = text.replace(/(^|[\s،.])([xyzabcvirn])(?=[\s،.]|$)/gi, (_, pre, v) => {
+                return `${pre}${varMap[v.toLowerCase()] || ''}`;
+            });
+
+            // إزالة أي أحرف لاتينية متبقية ليبقى النطق عربياً سعودياً خالصاً
+            text = text.replace(/[A-Za-z]+/g, ' ');
+
+            // تنعيم علامات الوقف
+            text = text
+                .replace(/[:؛—–\-\/]/g, '، ')
+                .replace(/،\s*،+/g, '، ')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+            return text;
+        }
+
+        function base64ToUint8Array(base64) {
+            const binary = atob(base64);
+            const len = binary.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            return bytes;
+        }
+
+        /**
+         * تحويل بيانات PCM16 الخام القادمة من Gemini TTS إلى ملف WAV صالح للتشغيل
+         */
+        function pcmToWavBlob(pcm16, sampleRate = 24000) {
+            const numChannels = 1;
+            const bytesPerSample = 2;
+            const dataLength = pcm16.length * bytesPerSample;
+            const buffer = new ArrayBuffer(44 + dataLength);
+            const view = new DataView(buffer);
+
+            function writeStr(offset, str) {
+                for (let i = 0; i < str.length; i++) {
+                    view.setUint8(offset + i, str.charCodeAt(i));
+                }
+            }
+
+            writeStr(0, 'RIFF');
+            view.setUint32(4, 36 + dataLength, true);
+            writeStr(8, 'WAVE');
+            writeStr(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true); // PCM
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * numChannels * bytesPerSample, true);
+            view.setUint16(32, numChannels * bytesPerSample, true);
+            view.setUint16(34, 16, true);
+            writeStr(36, 'data');
+            view.setUint32(40, dataLength, true);
+
+            let offset = 44;
+            for (let i = 0; i < pcm16.length; i++, offset += 2) {
+                view.setInt16(offset, pcm16[i], true);
+            }
+            return new Blob([buffer], { type: 'audio/wav' });
+        }
+
+        /**
+         * طلب الصوت السعودي الصافي عبر Gemini 2.5 Flash TTS
+         * توجيه عربي قصير وواضح يضمن صوتاً سعودياً طبيعياً دافئاً بدون أي إحساس بترجمة آلية
+         */
+        function isDownloadedHtmlFile() {
+            return window.location.protocol === 'file:' || window.location.protocol === 'content:';
+        }
+
+        function shouldUseBrowserSaudiVoiceDirectly() {
+            if (appState.voice.engine === 'browser_sa') return true;
+            if (appState.api.demoMode) return true;
+            if (appState.voice.sessionFallbackToBrowser) return true;
+            // عند فتح ملف HTML محمّل على الجهاز بدون مفتاح Gemini API نستخدم الصوت السعودي المحلي مباشرة
+            if (isDownloadedHtmlFile() && !getActiveApiKey()) return true;
+            return false;
+        }
+
+        function initBrowserVoices() {
+            if (!('speechSynthesis' in window)) return;
+            const load = () => {
+                try {
+                    const list = window.speechSynthesis.getVoices() || [];
+                    if (list.length > 0) {
+                        appState.voice.cachedBrowserVoices = list;
+                    }
+                } catch (_) {}
+            };
+            load();
+            if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+                window.speechSynthesis.onvoiceschanged = load;
+            }
+        }
+
+        /**
+         * اختيار أفضل صوت سعودي/خليجي متوفر في نظام المستخدم عند التشغيل المحلي بدون مفتاح API
+         */
+        function pickBestSaudiBrowserVoice() {
+            if (!('speechSynthesis' in window)) return null;
+            const voices = (window.speechSynthesis.getVoices() || []).length
+                ? window.speechSynthesis.getVoices()
+                : appState.voice.cachedBrowserVoices;
+            if (!voices || voices.length === 0) return null;
+
+            const isFemaleChoice = appState.voice.voiceName === 'Despina';
+            const saVoices = voices.filter(v => /^ar[-_]?SA/i.test(v.lang || ''));
+            if (saVoices.length > 0) {
+                const preferred = saVoices.find(v => {
+                    const n = (v.name || '').toLowerCase();
+                    return isFemaleChoice
+                        ? (n.includes('zariyah') || n.includes('female') || n.includes('laila'))
+                        : (n.includes('hamed') || n.includes('naayf') || n.includes('majed') || n.includes('maged') || n.includes('male'));
+                });
+                return preferred || saVoices[0];
+            }
+
+            const gulfVoice = voices.find(v => /^ar[-_]?(QA|AE|KW|BH|OM)/i.test(v.lang || ''));
+            if (gulfVoice) return gulfVoice;
+
+            const anyArabic = voices.find(v => /^ar/i.test(v.lang || '') || /arabic|العربية|majed|maged|tarik|hamed/i.test(v.name || ''));
+            return anyArabic || null;
+        }
+
+        function speakWithBrowserSaudiVoice(cleanText, expectedRunId = null) {
+            return new Promise((resolve) => {
+                if (!appState.voice.enabled || !('speechSynthesis' in window)) return resolve(false);
+                if (expectedRunId !== null && appState.pacing.runId !== expectedRunId) return resolve(false);
+
+                try {
+                    window.speechSynthesis.cancel();
+                } catch (_) {}
+
+                const utter = new SpeechSynthesisUtterance(cleanText);
+                const bestVoice = pickBestSaudiBrowserVoice();
+                if (bestVoice) {
+                    utter.voice = bestVoice;
+                    utter.lang = bestVoice.lang || 'ar-SA';
+                } else {
+                    utter.lang = 'ar-SA';
+                }
+                utter.rate = 0.94;
+                utter.pitch = appState.voice.voiceName === 'Despina' ? 1.08 : 0.98;
+                utter.volume = 1.0;
+
+                let settled = false;
+                const safetyMs = Math.max(6000, Math.min(28000, cleanText.length * 140));
+                const safetyTimer = setTimeout(() => finish(true), safetyMs);
+
+                const finish = (ok) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(safetyTimer);
+                    if (appState.voice.currentUtterance === utter) {
+                        appState.voice.currentUtterance = null;
+                    }
+                    setVoiceWavesVisible(false);
+                    resolve(ok);
+                };
+
+                utter._finish = finish;
+                appState.voice.currentUtterance = utter;
+
+                utter.onstart = () => setVoiceWavesVisible(true);
+                utter.onend = () => finish(true);
+                utter.onerror = () => finish(false);
+
+                try {
+                    window.speechSynthesis.speak(utter);
+                } catch (_) {
+                    finish(false);
+                }
+            });
+        }
+
+        async function fetchSaudiTtsAudioUrl(rawText) {
+            if (shouldUseBrowserSaudiVoiceDirectly()) return null;
+            const cleanText = cleanTextForSpeech(rawText);
+            if (!cleanText) return null;
+
+            const voiceName = appState.voice.voiceName || 'Sulafat';
+            const cacheKey = `${voiceName}::v3::${cleanText}`;
+            if (appState.voice.audioCache.has(cacheKey)) {
+                return appState.voice.audioCache.get(cacheKey);
+            }
+
+            // توجيه عربي مباشر يثبّت النبرة السعودية الأصيلة ويمنع أي لكنة أجنبية
+            const ttsPrompt = `اقرأ الكلام التالي بصوت سعودي خليجي طبيعي ودافئ وواضح جداً كأستاذ سعودي يشرح لطالبه بهدوء: ${cleanText}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: ttsPrompt }] }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: {
+                            prebuiltVoiceConfig: { voiceName }
+                        }
+                    }
+                },
+                model: "gemini-2.5-flash-preview-tts"
+            };
+
+            const task = async () => {
+                if (appState.voice.audioCache.has(cacheKey)) {
+                    return appState.voice.audioCache.get(cacheKey);
+                }
+                try {
+                    const res = await fetchWithRetry(getGeminiTtsEndpoint(), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    }, 2);
+
+                    const part = res?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
+                    const audioData = part?.inlineData?.data;
+                    const mimeType = part?.inlineData?.mimeType || 'audio/L16;rate=24000';
+                    if (!audioData) return null;
+
+                    const rateMatch = mimeType.match(/rate=(\d+)/);
+                    const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+                    const bytes = base64ToUint8Array(audioData);
+                    const pcm16 = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2));
+                    const wavBlob = pcmToWavBlob(pcm16, sampleRate);
+                    const audioUrl = URL.createObjectURL(wavBlob);
+
+                    appState.voice.sessionFallbackToBrowser = false;
+                    appState.voice.notifiedFallback = false;
+                    if (appState.voice.audioCache.size > 45) {
+                        const firstKey = appState.voice.audioCache.keys().next().value;
+                        URL.revokeObjectURL(appState.voice.audioCache.get(firstKey));
+                        appState.voice.audioCache.delete(firstKey);
+                    }
+                    appState.voice.audioCache.set(cacheKey, audioUrl);
+
+                    await new Promise(r => setTimeout(r, 100));
+                    return audioUrl;
+                } catch (err) {
+                    // إذا فشل المفتاح (مثلاً ملف HTML محمّل بدون مفتاح) نثبّت الصوت السعودي المحلي طوال الجلسة
+                    if (err && (err.status === 400 || err.status === 401 || err.status === 403)) {
+                        appState.voice.sessionFallbackToBrowser = true;
+                    }
+                    return null;
+                }
+            };
+
+            const queued = appState.voice.ttsQueue.then(task, task);
+            appState.voice.ttsQueue = queued.then(() => {}, () => {});
+            return queued;
+        }
+
+        function setVoiceWavesVisible(visible) {
+            const el = document.getElementById('voice-waves');
+            if (!el) return;
+            if (visible) {
+                el.classList.remove('hidden');
+                el.classList.add('flex');
+            } else {
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            }
+        }
+
+        function stopAllVoice() {
+            if (appState.voice.currentAudio) {
+                try {
+                    appState.voice.currentAudio.pause();
+                    appState.voice.currentAudio.currentTime = 0;
+                    if (appState.voice.currentAudio._finish) {
+                        appState.voice.currentAudio._finish(false);
+                    }
+                } catch (_) {}
+                appState.voice.currentAudio = null;
+            }
+            if ('speechSynthesis' in window) {
+                try {
+                    window.speechSynthesis.cancel();
+                } catch (_) {}
+            }
+            if (appState.voice.currentUtterance) {
+                try {
+                    if (appState.voice.currentUtterance._finish) {
+                        appState.voice.currentUtterance._finish(false);
+                    }
+                } catch (_) {}
+                appState.voice.currentUtterance = null;
+            }
+            setVoiceWavesVisible(false);
+        }
+
+        function playAudioUrlSynced(audioUrl, expectedRunId = null) {
+            return new Promise((resolve) => {
+                stopAllVoice();
+                if (!appState.voice.enabled) return resolve(false);
+                if (expectedRunId !== null && appState.pacing.runId !== expectedRunId) return resolve(false);
+
+                const audio = new Audio(audioUrl);
+                let settled = false;
+                const finish = (ok) => {
+                    if (settled) return;
+                    settled = true;
+                    if (appState.voice.currentAudio === audio) {
+                        appState.voice.currentAudio = null;
+                    }
+                    setVoiceWavesVisible(false);
+                    resolve(ok);
+                };
+                audio._finish = finish;
+                appState.voice.currentAudio = audio;
+
+                audio.onplay = () => setVoiceWavesVisible(true);
+                audio.onended = () => finish(true);
+                audio.onerror = () => finish(false);
+
+                audio.play().catch(() => finish(false));
+            });
+        }
+
+        async function speakSaudiText(rawText, prefetchedPromise = null, expectedRunId = null) {
+            if (!appState.voice.enabled) return;
+            const clean = cleanTextForSpeech(rawText);
+            if (!clean) return;
+
+            // إذا كنا في الملف المحمّل بدون مفتاح API أو اختار المستخدم الصوت المحلي، نشغّل الصوت السعودي المحلي مباشرة
+            if (shouldUseBrowserSaudiVoiceDirectly()) {
+                if (!appState.voice.notifiedFallback && appState.voice.engine !== 'browser_sa' && !getActiveApiKey()) {
+                    appState.voice.notifiedFallback = true;
+                    showToast('يعمل الآن بالصوت السعودي المحلي — أضف مفتاح Gemini من 🔑 لصوت الذكاء الاصطناعي الفائق 🎙️', 'info');
+                }
+                await speakWithBrowserSaudiVoice(clean, expectedRunId);
+                return;
+            }
+
+            const audioUrl = prefetchedPromise ? await prefetchedPromise : await fetchSaudiTtsAudioUrl(clean);
+            if (expectedRunId !== null && appState.pacing.runId !== expectedRunId) return;
+
+            if (audioUrl) {
+                const played = await playAudioUrlSynced(audioUrl, expectedRunId);
+                if (played) return;
+            }
+
+            if (expectedRunId !== null && appState.pacing.runId !== expectedRunId) return;
+
+            // احتياطي تلقائي للملف المحمّل حتى لا يصمت الصوت أبداً
+            if (!appState.voice.notifiedFallback) {
+                appState.voice.notifiedFallback = true;
+                showToast('تم تفعيل الصوت السعودي المحلي تلقائياً — أضف مفتاح Gemini من 🔑 لصوت AI الفائق', 'info');
+            }
+            await speakWithBrowserSaudiVoice(clean, expectedRunId);
+        }
+
+        function testSaudiVoice() {
+            if (!appState.voice.enabled) toggleSaudiVoice();
+            showToast('جاري تشغيل عينة الصوت السعودي... 🎙️', 'info');
+            speakSaudiText('يا هلا ومرحبا بك! معك المعلّم الذكي، أبشر بالشرح السهل والواضح خطوة بخطوة على السبورة.');
+        }
+
+        function toggleSaudiVoice() {
+            appState.voice.enabled = !appState.voice.enabled;
+            const btn = document.getElementById('btn-voice-toggle');
+            const icon = document.getElementById('voice-icon');
+            const label = document.getElementById('voice-label');
+            if (appState.voice.enabled) {
+                btn.className = 'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 hover:bg-emerald-500/25 active:scale-95 transition-all';
+                icon.textContent = '🎙️';
+                if (label) label.textContent = 'صوت سعودي';
+                showToast('تم تفعيل الشرح الصوتي السعودي 🎙️', 'success');
+            } else {
+                stopAllVoice();
+                btn.className = 'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700 active:scale-95 transition-all';
+                icon.textContent = '🔇';
+                if (label) label.textContent = 'صامت';
+                showToast('تم كتم الصوت', 'info');
+            }
+        }
+
+        function changeVoiceProfile(voiceName) {
+            appState.voice.voiceName = voiceName;
+            stopAllVoice();
+            showToast('تم تغيير نبرة الصوت السعودي — استمع للعينة 🎙️', 'success');
+            if (appState.voice.enabled) {
+                speakSaudiText('يا هلا بك، هذا صوتي الجديد، وإن شاء الله يكون واضح ومريح لك في الشرح.');
+            }
+        }
+
+        /* =========================================================================
+           4. محرك السبورة البيضاء وقلم الذكاء الاصطناعي المتحرك
+        ========================================================================= */
+        function initCanvas() {
+            const canvas = document.getElementById('whiteboard-canvas');
+            appState.board.canvas = canvas;
+            appState.board.ctx = canvas.getContext('2d');
+            resizeCanvas();
+
+            // أحداث الرسم اليدوي الاختياري (ماوس + لمس)
+            canvas.addEventListener('mousedown', handleManualStart);
+            canvas.addEventListener('mousemove', handleManualMove);
+            window.addEventListener('mouseup', handleManualEnd);
+
+            canvas.addEventListener('touchstart', (e) => {
+                if (!appState.board.manualEnabled) return;
+                e.preventDefault();
+                handleManualStart(e.touches[0]);
+            }, { passive: false });
+            canvas.addEventListener('touchmove', (e) => {
+                if (!appState.board.manualEnabled) return;
+                e.preventDefault();
+                handleManualMove(e.touches[0]);
+            }, { passive: false });
+            canvas.addEventListener('touchend', handleManualEnd);
+        }
+
+        function resizeCanvas() {
+            const container = document.getElementById('board-container');
+            const canvas = appState.board.canvas;
+            if (!container || !canvas) return;
+
+            const rect = container.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const width = Math.max(300, rect.width);
+            const height = Math.max(240, rect.height);
+
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+
+            const ctx = appState.board.ctx;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            // حساب مقياس الإحداثيات الافتراضية (1000 × 620) مع التوسيط
+            const scale = Math.min(width / VIRTUAL_W, height / VIRTUAL_H);
+            appState.board.scale = scale;
+            appState.board.offsetX = (width - VIRTUAL_W * scale) / 2;
+            appState.board.offsetY = (height - VIRTUAL_H * scale) / 2;
+
+            renderBoard();
+        }
+
+        function virtualToScreen(vx, vy) {
+            return {
+                x: appState.board.offsetX + vx * appState.board.scale,
+                y: appState.board.offsetY + vy * appState.board.scale
+            };
+        }
+
+        function screenToVirtual(clientX, clientY) {
+            const rect = appState.board.canvas.getBoundingClientRect();
+            return {
+                x: (clientX - rect.left - appState.board.offsetX) / appState.board.scale,
+                y: (clientY - rect.top - appState.board.offsetY) / appState.board.scale
+            };
+        }
+
+        function drawBackground() {
+            const ctx = appState.board.ctx;
+            const container = document.getElementById('board-container');
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+
+            // خلفية بيضاء نظيفة
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+
+            // شبكة نقاط هندسية خفيفة للسبورة
+            ctx.fillStyle = '#e2e8f0';
+            const step = 28 * appState.board.scale;
+            if (step >= 10) {
+                for (let x = appState.board.offsetX % step; x < w; x += step) {
+                    for (let y = appState.board.offsetY % step; y < h; y += step) {
+                        ctx.beginPath();
+                        ctx.arc(x, y, 1.15, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+        }
+
+        function updateAiPenPosition(vx, vy, mode = 'writing', label = 'AI يكتب...') {
+            const pen = document.getElementById('ai-pen-cursor');
+            const badge = document.getElementById('ai-pen-badge');
+            if (!pen) return;
+            const pt = virtualToScreen(vx, vy);
+            pen.style.transform = `translate3d(${pt.x}px, ${pt.y}px, 0)`;
+            pen.classList.add('active');
+            if (mode === 'writing') pen.classList.add('writing');
+            else pen.classList.remove('writing');
+            if (badge && label) badge.textContent = label;
+        }
+
+        function hideAiPen() {
+            const pen = document.getElementById('ai-pen-cursor');
+            if (pen) {
+                pen.classList.remove('active', 'writing');
+            }
+        }
+
+        function drawRoundedRectPath(ctx, x, y, w, h, r) {
+            const radius = Math.min(r, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + w - radius, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+            ctx.lineTo(x + w, y + h - radius);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+            ctx.lineTo(x + radius, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+        }
+
+        /**
+         * تقسيم النص العربي إلى أسطر داخل عرض محدد ثم رسمه تدريجياً حرفاً بحرف من اليمين لليسار
+         * ويعيد موقع سن القلم بدقة لتتبع الكتابة
+         */
+        function drawAnimatedWrappedText(ctx, text, xRight, yTop, maxWidth, lineHeight, progress, align = 'right', direction = 'rtl') {
+            const str = String(text || '');
+            if (!str) return { x: xRight, y: yTop };
+
+            const words = str.split(/\s+/);
+            const lines = [];
+            let currentLine = '';
+
+            for (const word of words) {
+                const testLine = currentLine ? `${currentLine} ${word}` : word;
+                if (ctx.measureText(testLine).width > maxWidth && currentLine) {
+                    lines.push(currentLine);
+                    currentLine = word;
+                } else {
+                    currentLine = testLine;
+                }
+            }
+            if (currentLine) lines.push(currentLine);
+
+            const totalChars = lines.reduce((sum, l) => sum + l.length, 0);
+            const charsToShow = Math.max(0, Math.ceil(totalChars * Math.min(1, Math.max(0, progress))));
+
+            let remaining = charsToShow;
+            let tipX = xRight;
+            let tipY = yTop;
+
+            ctx.textAlign = align;
+            ctx.textBaseline = 'top';
+            ctx.direction = direction;
+
+            for (let i = 0; i < lines.length; i++) {
+                if (remaining <= 0) break;
+                const line = lines[i];
+                const slice = line.slice(0, remaining);
+                const y = yTop + i * lineHeight;
+                ctx.fillText(slice, xRight, y);
+
+                const w = ctx.measureText(slice).width;
+                if (align === 'right') tipX = xRight - w;
+                else if (align === 'center') tipX = direction === 'rtl' ? (xRight - w / 2) : (xRight + w / 2);
+                else tipX = xRight + w;
+                tipY = y + lineHeight * 0.55;
+
+                remaining -= line.length;
+            }
+            return { x: tipX, y: tipY };
+        }
+
+        /**
+         * رسم عنصر واحد من أوامر الذكاء الاصطناعي بنسبة تقدم progress (من 0 إلى 1)
+         * ويعيد إحداثيات سن القلم الحالية (penPos)
+         */
+        function renderElement(ctx, el, progress = 1) {
+            const p = Math.min(1, Math.max(0, progress));
+            const color = el.color || '#1e293b';
+            let penPos = null;
+
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            switch (el.type) {
+                case 'title': {
+                    const x = el.x ?? 500;
+                    const y = el.y ?? 34;
+                    ctx.font = '800 30px Cairo, sans-serif';
+                    ctx.fillStyle = color === '#1e293b' ? '#312e81' : color;
+                    const tip = drawAnimatedWrappedText(ctx, el.text || '', x, y, 880, 40, Math.min(1, p / 0.8), 'center', 'rtl');
+                    // خط زخرفي تحت العنوان
+                    const lineP = Math.max(0, (p - 0.78) / 0.22);
+                    if (lineP > 0) {
+                        const halfW = Math.min(340, Math.max(120, ctx.measureText(el.text || '').width * 0.55));
+                        ctx.strokeStyle = '#6366f1';
+                        ctx.lineWidth = 4;
+                        ctx.beginPath();
+                        ctx.moveTo(x + halfW, y + 42);
+                        const curX = (x + halfW) - (halfW * 2 * lineP);
+                        ctx.lineTo(curX, y + 42);
+                        ctx.stroke();
+                        penPos = { x: curX, y: y + 42, mode: 'drawing', label: 'AI يسطّر...' };
+                    } else {
+                        penPos = { x: tip.x, y: tip.y, mode: 'writing', label: 'AI يكتب العنوان...' };
+                    }
+                    break;
+                }
+
+                case 'step': {
+                    const x = el.x ?? 510;
+                    const y = el.y ?? 120;
+                    const w = el.w ?? 430;
+                    const h = el.h ?? 86;
+                    const accent = el.color || '#4f46e5';
+
+                    // أول 25%: رسم إطار البطاقة
+                    const boxP = Math.min(1, p / 0.25);
+                    ctx.globalAlpha = Math.min(1, boxP * 1.2);
+                    drawRoundedRectPath(ctx, x, y, w * boxP, h, 14);
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.fill();
+                    ctx.strokeStyle = accent;
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+
+                    // شريط جانبي ملون على اليمين
+                    ctx.fillStyle = accent;
+                    drawRoundedRectPath(ctx, x + w * boxP - 7, y + 8, 5, h - 16, 4);
+                    ctx.fill();
+
+                    if (p <= 0.25) {
+                        penPos = { x: x + w * boxP, y: y + h * 0.5, mode: 'drawing', label: 'AI يرسم الإطار...' };
+                    } else {
+                        // شارة رقم الخطوة
+                        const num = el.number ?? '';
+                        if (num !== '') {
+                            ctx.beginPath();
+                            ctx.arc(x + w - 28, y + 28, 15, 0, Math.PI * 2);
+                            ctx.fillStyle = accent;
+                            ctx.fill();
+                            ctx.fillStyle = '#ffffff';
+                            ctx.font = '800 15px Cairo, sans-serif';
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillText(String(num), x + w - 28, y + 29);
+                        }
+                        // كتابة عنوان وتفاصيل الخطوة حرفاً بحرف
+                        const textP = (p - 0.25) / 0.75;
+                        const content = el.title ? `${el.title}: ${el.text || ''}` : (el.text || '');
+                        ctx.fillStyle = '#0f172a';
+                        ctx.font = '700 17px Cairo, sans-serif';
+                        const tip = drawAnimatedWrappedText(ctx, content, x + w - 54, y + 16, w - 72, 26, textP, 'right', 'rtl');
+                        penPos = { x: tip.x, y: tip.y, mode: 'writing', label: 'AI يكتب الخطوة...' };
+                    }
+                    break;
+                }
+
+                case 'equation': {
+                    const x = el.x ?? 260;
+                    const y = el.y ?? 470;
+                    const eq = String(el.equation || el.text || '');
+                    ctx.font = '800 26px "Cairo", monospace';
+                    const textW = Math.max(180, ctx.measureText(eq).width + 52);
+                    const boxH = 60;
+                    const bx = x - textW / 2;
+                    const by = y - boxH / 2;
+
+                    // أول 70% كتابة المعادلة رمزاً برمز من اليسار لليمين
+                    const eqP = Math.min(1, p / 0.75);
+                    const chars = Math.max(1, Math.ceil(eq.length * eqP));
+                    const shown = eq.slice(0, chars);
+
+                    // خلفية لطيفة تظهر تدريجياً
+                    ctx.globalAlpha = Math.min(1, p * 1.4);
+                    drawRoundedRectPath(ctx, bx, by, textW, boxH, 16);
+                    ctx.fillStyle = '#eef2ff';
+                    ctx.fill();
+
+                    ctx.globalAlpha = 1;
+                    ctx.fillStyle = color === '#1e293b' ? '#3730a3' : color;
+                    ctx.textAlign = 'left';
+                    ctx.textBaseline = 'middle';
+                    ctx.direction = 'ltr';
+                    const startX = x - ctx.measureText(eq).width / 2;
+                    ctx.fillText(shown, startX, y + 2);
+
+                    if (p <= 0.75) {
+                        penPos = { x: startX + ctx.measureText(shown).width, y: y + 4, mode: 'writing', label: 'AI يكتب المعادلة...' };
+                    } else {
+                        // رسم الإطار المضيء حول المعادلة
+                        const frameP = (p - 0.75) / 0.25;
+                        ctx.strokeStyle = '#4f46e5';
+                        ctx.lineWidth = 3;
+                        ctx.setLineDash([textW * 2 + boxH * 2]);
+                        ctx.lineDashOffset = (1 - frameP) * (textW * 2 + boxH * 2);
+                        drawRoundedRectPath(ctx, bx, by, textW, boxH, 16);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                        penPos = { x: bx + textW * frameP, y: by + boxH, mode: 'drawing', label: 'AI يؤطّر المعادلة...' };
+                    }
+                    break;
+                }
+
+                case 'triangle': {
+                    const pts = el.points || [[120, 390], [390, 390], [120, 170]];
+                    const [p1, p2, p3] = pts;
+                    const strokeColor = el.color || '#2563eb';
+                    ctx.strokeStyle = strokeColor;
+                    ctx.lineWidth = 4;
+
+                    // رسم الأضلاع الثلاثة تدريجياً في أول 70%
+                    const drawP = Math.min(1, p / 0.7);
+                    const seg = drawP * 3;
+
+                    ctx.beginPath();
+                    ctx.moveTo(p1[0], p1[1]);
+                    let curX = p1[0], curY = p1[1];
+
+                    if (seg <= 1) {
+                        curX = p1[0] + (p2[0] - p1[0]) * seg;
+                        curY = p1[1] + (p2[1] - p1[1]) * seg;
+                        ctx.lineTo(curX, curY);
+                    } else if (seg <= 2) {
+                        ctx.lineTo(p2[0], p2[1]);
+                        const t = seg - 1;
+                        curX = p2[0] + (p3[0] - p2[0]) * t;
+                        curY = p2[1] + (p3[1] - p2[1]) * t;
+                        ctx.lineTo(curX, curY);
+                    } else {
+                        ctx.lineTo(p2[0], p2[1]);
+                        ctx.lineTo(p3[0], p3[1]);
+                        const t = Math.min(1, seg - 2);
+                        curX = p3[0] + (p1[0] - p3[0]) * t;
+                        curY = p3[1] + (p1[1] - p3[1]) * t;
+                        ctx.lineTo(curX, curY);
+                    }
+                    ctx.stroke();
+
+                    if (drawP >= 1) {
+                        ctx.fillStyle = 'rgba(59, 130, 246, 0.08)';
+                        ctx.closePath();
+                        ctx.fill();
+
+                        // علامة الزاوية القائمة إذا طُلبت
+                        if (el.rightAngle) {
+                            ctx.strokeStyle = '#ef4444';
+                            ctx.lineWidth = 2.5;
+                            ctx.strokeRect(p1[0], p1[1] - 22, 22, 22);
+                        }
+                    }
+
+                    if (p <= 0.7) {
+                        penPos = { x: curX, y: curY, mode: 'drawing', label: 'AI يرسم المثلث...' };
+                    } else if (Array.isArray(el.sideLabels)) {
+                        // كتابة تسميات الأضلاع
+                        const labelP = (p - 0.7) / 0.3;
+                        const mids = [
+                            [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2 + 24],
+                            [(p2[0] + p3[0]) / 2 + 24, (p2[1] + p3[1]) / 2 - 12],
+                            [(p3[0] + p1[0]) / 2 - 38, (p3[1] + p1[1]) / 2]
+                        ];
+                        ctx.font = '800 18px Cairo, sans-serif';
+                        ctx.fillStyle = '#0f172a';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        const count = Math.ceil(el.sideLabels.length * labelP);
+                        for (let i = 0; i < Math.min(count, 3); i++) {
+                            if (el.sideLabels[i]) {
+                                ctx.fillText(el.sideLabels[i], mids[i][0], mids[i][1]);
+                                penPos = { x: mids[i][0], y: mids[i][1], mode: 'writing', label: 'AI يكتب الأبعاد...' };
+                            }
+                        }
+                    }
+                    break;
+                }
+
+                case 'box':
+                case 'rect': {
+                    const x = el.x ?? 100;
+                    const y = el.y ?? 160;
+                    const w = el.w ?? 200;
+                    const h = el.h ?? 80;
+                    const strokeColor = el.color || '#0284c7';
+                    const fillColor = el.fill || 'rgba(14, 165, 233, 0.1)';
+
+                    const drawP = Math.min(1, p / 0.55);
+                    const perim = (w + h) * 2;
+                    ctx.fillStyle = fillColor;
+                    ctx.globalAlpha = drawP;
+                    drawRoundedRectPath(ctx, x, y, w, h, 14);
+                    ctx.fill();
+
+                    ctx.globalAlpha = 1;
+                    ctx.strokeStyle = strokeColor;
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([perim]);
+                    ctx.lineDashOffset = (1 - drawP) * perim;
+                    drawRoundedRectPath(ctx, x, y, w, h, 14);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    if (p <= 0.55) {
+                        const d = drawP * perim;
+                        let px = x, py = y;
+                        if (d <= w) { px = x + d; py = y; }
+                        else if (d <= w + h) { px = x + w; py = y + (d - w); }
+                        else if (d <= 2 * w + h) { px = x + w - (d - w - h); py = y + h; }
+                        else { px = x; py = y + h - (d - 2 * w - h); }
+                        penPos = { x: px, y: py, mode: 'drawing', label: 'AI يرسم المربع...' };
+                    } else if (el.label || el.text) {
+                        const lbl = el.label || el.text;
+                        const txtP = (p - 0.55) / 0.45;
+                        ctx.fillStyle = '#0f172a';
+                        ctx.font = '800 18px Cairo, sans-serif';
+                        const tip = drawAnimatedWrappedText(ctx, lbl, x + w / 2, y + h / 2 - 12, w - 20, 24, txtP, 'center', 'rtl');
+                        penPos = { x: tip.x, y: tip.y, mode: 'writing', label: 'AI يكتب التسمية...' };
+                    }
+                    break;
+                }
+
+                case 'circle': {
+                    const cx = el.x ?? 240;
+                    const cy = el.y ?? 260;
+                    const r = el.r ?? 65;
+                    const strokeColor = el.color || '#10b981';
+                    const fillColor = el.fill || 'rgba(16, 185, 129, 0.12)';
+
+                    const drawP = Math.min(1, p / 0.6);
+                    const endAngle = -Math.PI / 2 + Math.PI * 2 * drawP;
+
+                    if (drawP > 0.85) {
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                        ctx.fillStyle = fillColor;
+                        ctx.fill();
+                    }
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r, -Math.PI / 2, endAngle);
+                    ctx.strokeStyle = strokeColor;
+                    ctx.lineWidth = 3.5;
+                    ctx.stroke();
+
+                    if (p <= 0.6) {
+                        penPos = {
+                            x: cx + Math.cos(endAngle) * r,
+                            y: cy + Math.sin(endAngle) * r,
+                            mode: 'drawing',
+                            label: 'AI يرسم الدائرة...'
+                        };
+                    } else if (el.label || el.text) {
+                        const txtP = (p - 0.6) / 0.4;
+                        ctx.fillStyle = '#0f172a';
+                        ctx.font = '800 17px Cairo, sans-serif';
+                        const tip = drawAnimatedWrappedText(ctx, el.label || el.text, cx, cy - 12, r * 1.7, 22, txtP, 'center', 'rtl');
+                        penPos = { x: tip.x, y: tip.y, mode: 'writing', label: 'AI يكتب الاسم...' };
+                    }
+                    break;
+                }
+
+                case 'arrow':
+                case 'line': {
+                    const x1 = el.x1 ?? 160;
+                    const y1 = el.y1 ?? 260;
+                    const x2 = el.x2 ?? 360;
+                    const y2 = el.y2 ?? 260;
+                    const strokeColor = el.color || '#f59e0b';
+
+                    const drawP = Math.min(1, p / 0.75);
+                    const curX = x1 + (x2 - x1) * drawP;
+                    const curY = y1 + (y2 - y1) * drawP;
+
+                    ctx.strokeStyle = strokeColor;
+                    ctx.lineWidth = 3.5;
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(curX, curY);
+                    ctx.stroke();
+
+                    if (el.type === 'arrow' && drawP > 0.85) {
+                        const angle = Math.atan2(y2 - y1, x2 - x1);
+                        const head = 14;
+                        ctx.fillStyle = strokeColor;
+                        ctx.beginPath();
+                        ctx.moveTo(x2, y2);
+                        ctx.lineTo(x2 - head * Math.cos(angle - Math.PI / 6), y2 - head * Math.sin(angle - Math.PI / 6));
+                        ctx.lineTo(x2 - head * Math.cos(angle + Math.PI / 6), y2 - head * Math.sin(angle + Math.PI / 6));
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+
+                    if (p <= 0.75) {
+                        penPos = { x: curX, y: curY, mode: 'drawing', label: 'AI يرسم السهم...' };
+                    } else if (el.label) {
+                        const midX = (x1 + x2) / 2;
+                        const midY = (y1 + y2) / 2 - 18;
+                        ctx.font = '700 15px Cairo, sans-serif';
+                        ctx.fillStyle = strokeColor;
+                        const tip = drawAnimatedWrappedText(ctx, el.label, midX, midY, 180, 20, (p - 0.75) / 0.25, 'center', 'rtl');
+                        penPos = { x: tip.x, y: tip.y, mode: 'writing', label: 'AI يوضح العلاقة...' };
+                    }
+                    break;
+                }
+
+                case 'text':
+                default: {
+                    const x = el.x ?? 880;
+                    const y = el.y ?? 140;
+                    const maxW = el.w ?? 420;
+                    const fontSize = el.size || 20;
+                    ctx.font = `700 ${fontSize}px Cairo, sans-serif`;
+                    ctx.fillStyle = color;
+                    const tip = drawAnimatedWrappedText(ctx, el.text || el.label || '', x, y, maxW, fontSize * 1.45, p, el.align || 'right', 'rtl');
+                    penPos = { x: tip.x, y: tip.y, mode: 'writing', label: 'AI يكتب...' };
+                    break;
+                }
+            }
+
+            ctx.restore();
+            return penPos;
+        }
+
+        function renderBoard(activeElement = null, activeProgress = 1) {
+            const ctx = appState.board.ctx;
+            if (!ctx) return;
+
+            drawBackground();
+
+            ctx.save();
+            ctx.translate(appState.board.offsetX, appState.board.offsetY);
+            ctx.scale(appState.board.scale, appState.board.scale);
+
+            // 1. رسم العناصر المكتملة
+            for (const el of appState.board.elements) {
+                renderElement(ctx, el, 1);
+            }
+
+            // 2. رسم العنصر المتحرك حالياً وتحديث موقع قلم AI
+            if (activeElement) {
+                const penPos = renderElement(ctx, activeElement, activeProgress);
+                if (penPos) {
+                    updateAiPenPosition(penPos.x, penPos.y, penPos.mode, penPos.label);
+                }
+            }
+
+            // 3. رسم خطوط المستخدم اليدوية الاختيارية
+            for (const stroke of appState.board.userStrokes) {
+                if (stroke.points.length < 2) continue;
+                ctx.beginPath();
+                ctx.strokeStyle = stroke.tool === 'eraser' ? '#ffffff' : stroke.color;
+                ctx.lineWidth = stroke.tool === 'eraser' ? 22 : 4;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.moveTo(stroke.points[0].x, stroke.points[0].y);
+                for (let i = 1; i < stroke.points.length; i++) {
+                    ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
+                }
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        /* =========================================================================
+           5. التحكم بتوقيت الرسم البطيء، الإيقاف المؤقت، والوضع «خطوة بخطوة»
+        ========================================================================= */
+        function hideBoardWelcome() {
+            const welcome = document.getElementById('board-welcome');
+            if (welcome) welcome.classList.add('hidden');
+        }
+
+        function showBoardWelcome() {
+            const welcome = document.getElementById('board-welcome');
+            if (welcome) welcome.classList.remove('hidden');
+        }
+
+        function updateCaption(stepBadge, text) {
+            const b = document.getElementById('caption-step-badge');
+            const t = document.getElementById('caption-text');
+            if (b) b.textContent = stepBadge;
+            if (t) t.textContent = text;
+        }
+
+        function waitIfPaused(runId) {
+            return new Promise((resolve) => {
+                if (!appState.pacing.isPaused || appState.pacing.runId !== runId) {
+                    return resolve();
+                }
+                appState.pacing.pauseResolvers.push(resolve);
+            });
+        }
+
+        async function sleepPaced(ms, runId) {
+            let elapsed = 0;
+            const step = 40;
+            while (elapsed < ms) {
+                if (appState.pacing.runId !== runId) return false;
+                await waitIfPaused(runId);
+                if (appState.pacing.runId !== runId) return false;
+                await new Promise(r => setTimeout(r, step));
+                elapsed += step;
+            }
+            return true;
+        }
+
+        function waitForNextStepClick(runId) {
+            return new Promise((resolve) => {
+                const btn = document.getElementById('btn-next-step');
+                if (btn) btn.classList.remove('hidden');
+                appState.pacing.stepResolver = () => {
+                    if (btn) btn.classList.add('hidden');
+                    appState.pacing.stepResolver = null;
+                    resolve(appState.pacing.runId === runId);
+                };
+            });
+        }
+
+        function triggerNextStep() {
+            if (appState.pacing.stepResolver) {
+                appState.pacing.stepResolver();
+            }
+        }
+
+        function releaseAllWaits() {
+            appState.pacing.isPaused = false;
+            const btnPause = document.getElementById('btn-pause-resume');
+            if (btnPause) btnPause.textContent = '⏸️ إيقاف مؤقت';
+
+            while (appState.pacing.pauseResolvers.length > 0) {
+                const fn = appState.pacing.pauseResolvers.shift();
+                fn();
+            }
+            if (appState.pacing.stepResolver) {
+                appState.pacing.stepResolver();
+            }
+        }
+
+        function togglePauseResume() {
+            if (!appState.pacing.isAnimating) return;
+            appState.pacing.isPaused = !appState.pacing.isPaused;
+            const btn = document.getElementById('btn-pause-resume');
+            if (appState.pacing.isPaused) {
+                if (btn) btn.textContent = '▶️ استئناف';
+                if (appState.voice.currentAudio) {
+                    appState.voice.currentAudio.pause();
+                    setVoiceWavesVisible(false);
+                }
+                if ('speechSynthesis' in window && window.speechSynthesis.speaking) {
+                    try { window.speechSynthesis.pause(); } catch (_) {}
+                    setVoiceWavesVisible(false);
+                }
+                showToast('تم إيقاف الشرح مؤقتاً', 'info');
+            } else {
+                if (btn) btn.textContent = '⏸️ إيقاف مؤقت';
+                if (appState.voice.currentAudio) {
+                    appState.voice.currentAudio.play().catch(() => {});
+                    setVoiceWavesVisible(true);
+                }
+                if ('speechSynthesis' in window && window.speechSynthesis.paused) {
+                    try { window.speechSynthesis.resume(); } catch (_) {}
+                    setVoiceWavesVisible(true);
+                }
+                while (appState.pacing.pauseResolvers.length > 0) {
+                    const fn = appState.pacing.pauseResolvers.shift();
+                    fn();
+                }
+            }
+        }
+
+        function changePacingSpeed(val) {
+            appState.pacing.speed = val;
+            if (val !== 'step' && appState.pacing.stepResolver) {
+                appState.pacing.stepResolver();
+            }
+            const names = { slow: '🐢 بطيء وهادئ', step: '👆 خطوة بخطوة', normal: '⚡ عادي' };
+            showToast(`تم ضبط سرعة الشرح إلى: ${names[val] || val}`, 'info');
+        }
+
+        function animateSingleElement(el, durationMs, runId) {
+            return new Promise((resolve) => {
+                let startTime = null;
+                let pausedAccum = 0;
+                let pauseStarted = null;
+
+                function frame(now) {
+                    if (appState.pacing.runId !== runId) return resolve(false);
+
+                    if (appState.pacing.isPaused) {
+                        if (pauseStarted === null) pauseStarted = now;
+                        return requestAnimationFrame(frame);
+                    } else if (pauseStarted !== null) {
+                        pausedAccum += (now - pauseStarted);
+                        pauseStarted = null;
+                    }
+
+                    if (startTime === null) startTime = now;
+                    const elapsed = now - startTime - pausedAccum;
+                    const progress = Math.min(1, elapsed / Math.max(250, durationMs));
+
+                    renderBoard(el, progress);
+
+                    if (progress < 1) {
+                        requestAnimationFrame(frame);
+                    } else {
+                        appState.board.elements.push(el);
+                        renderBoard();
+                        resolve(true);
+                    }
+                }
+                requestAnimationFrame(frame);
+            });
+        }
+
+        /**
+         * تنفيذ خطة الرسم الكاملة للذكاء الاصطناعي ببطء وهدوء وتزامن مع الصوت السعودي
+         */
+        async function executeBoardCommands(commands, clearFirst = true) {
+            if (!Array.isArray(commands) || commands.length === 0) return;
+
+            appState.pacing.runId += 1;
+            const myRunId = appState.pacing.runId;
+            releaseAllWaits();
+            stopAllVoice();
+
+            if (clearFirst) {
+                appState.board.elements = [];
+                appState.board.userStrokes = [];
+            }
+            appState.board.lastCommands = JSON.parse(JSON.stringify(commands));
+
+            hideBoardWelcome();
+            renderBoard();
+
+            appState.pacing.isAnimating = true;
+            const btnPause = document.getElementById('btn-pause-resume');
+            const btnReplay = document.getElementById('btn-replay');
+            if (btnPause) btnPause.disabled = false;
+            if (btnReplay) btnReplay.disabled = false;
+
+            // التحضير المسبق لصوت الخطوة الأولى لتقليل الانتظار
+            let nextAudioPromise = null;
+            if (appState.voice.enabled && commands[0]?.caption) {
+                nextAudioPromise = fetchSaudiTtsAudioUrl(commands[0].caption);
+            }
+
+            const total = commands.length;
+            for (let i = 0; i < total; i++) {
+                if (appState.pacing.runId !== myRunId) break;
+                const cmd = commands[i];
+                const caption = cmd.caption || cmd.text || cmd.label || 'جاري الرسم...';
+                updateCaption(`خطوة ${i + 1} / ${total}`, caption);
+
+                const currentAudioPromise = nextAudioPromise;
+                // تحضير صوت الخطوة التالية مسبقاً في الخلفية
+                if (appState.voice.enabled && i + 1 < total && commands[i + 1]?.caption) {
+                    nextAudioPromise = fetchSaudiTtsAudioUrl(commands[i + 1].caption);
+                } else {
+                    nextAudioPromise = null;
+                }
+
+                // تحديد مدة الرسم حسب السرعة
+                const speed = appState.pacing.speed;
+                const drawDuration = speed === 'slow' ? 2200 : (speed === 'step' ? 1900 : 1050);
+
+                // تشغيل الصوت والرسم بالتوازي مع الانتظار حتى يكتمل كلاهما
+                const voicePromise = appState.voice.enabled
+                    ? speakSaudiText(caption, currentAudioPromise, myRunId)
+                    : Promise.resolve();
+
+                const drawOk = await animateSingleElement(cmd, drawDuration, myRunId);
+                if (!drawOk || appState.pacing.runId !== myRunId) break;
+
+                await voicePromise;
+                if (appState.pacing.runId !== myRunId) break;
+
+                // التوقف بين الخطوات
+                if (i < total - 1) {
+                    if (appState.pacing.speed === 'step') {
+                        updateCaption(`خطوة ${i + 1} / ${total}`, `${caption} — اضغط «الخطوة التالية» للمتابعة`);
+                        const cont = await waitForNextStepClick(myRunId);
+                        if (!cont) break;
+                    } else {
+                        const gap = appState.pacing.speed === 'slow' ? 900 : 350;
+                        const ok = await sleepPaced(gap, myRunId);
+                        if (!ok) break;
+                    }
+                }
+            }
+
+            if (appState.pacing.runId === myRunId) {
+                appState.pacing.isAnimating = false;
+                hideAiPen();
+                if (btnPause) {
+                    btnPause.disabled = true;
+                    btnPause.textContent = '⏸️ إيقاف مؤقت';
+                }
+                updateCaption('اكتمل الشرح ✓', 'انتهى الرسم والشرح! اسألني لو حابب نعيد أي نقطة أو نتدرب عليها.');
+            }
+        }
+
+        function replayLastLesson() {
+            if (!appState.board.lastCommands || appState.board.lastCommands.length === 0) return;
+            executeBoardCommands(appState.board.lastCommands, true);
+        }
+
+        function clearBoard(showWelcomeScreen = true) {
+            appState.pacing.runId += 1;
+            appState.pacing.isAnimating = false;
+            releaseAllWaits();
+            stopAllVoice();
+            hideAiPen();
+            appState.board.elements = [];
+            appState.board.userStrokes = [];
+            renderBoard();
+
+            const btnPause = document.getElementById('btn-pause-resume');
+            if (btnPause) btnPause.disabled = true;
+
+            updateCaption('السبورة نظيفة', 'اكتب أي درس في الدردشة وسأبدأ برسمه وشرحه لك ببطء...');
+            if (showWelcomeScreen) showBoardWelcome();
+        }
+
+        /* =========================================================================
+           6. أدوات الرسم اليدوي الاختيارية (مخفية افتراضياً)
+        ========================================================================= */
+        function toggleManualTools() {
+            appState.board.manualEnabled = !appState.board.manualEnabled;
+            const bar = document.getElementById('manual-tools-bar');
+            const btn = document.getElementById('btn-toggle-manual');
+            if (appState.board.manualEnabled) {
+                bar.classList.remove('hidden');
+                hideBoardWelcome();
+                btn.className = 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white border border-indigo-500 active:scale-95 transition-all';
+                showToast('تم تفعيل الرسم اليدوي على السبورة ✏️', 'info');
+            } else {
+                bar.classList.add('hidden');
+                btn.className = 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-400 border border-slate-700 hover:text-white hover:bg-slate-700 active:scale-95 transition-all';
+            }
+        }
+
+        function setManualTool(tool) {
+            appState.board.manualTool = tool;
+            document.getElementById('tool-pen').className = tool === 'pen'
+                ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white'
+                : 'px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-700 text-slate-300';
+            document.getElementById('tool-eraser').className = tool === 'eraser'
+                ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white'
+                : 'px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-700 text-slate-300';
+        }
+
+        function setManualColor(color) {
+            appState.board.manualColor = color;
+            setManualTool('pen');
+        }
+
+        function handleManualStart(e) {
+            if (!appState.board.manualEnabled) return;
+            appState.board.isDrawingManual = true;
+            const pt = screenToVirtual(e.clientX, e.clientY);
+            appState.board.currentStroke = {
+                tool: appState.board.manualTool,
+                color: appState.board.manualColor,
+                points: [pt]
+            };
+            appState.board.userStrokes.push(appState.board.currentStroke);
+        }
+
+        function handleManualMove(e) {
+            if (!appState.board.isDrawingManual || !appState.board.currentStroke) return;
+            const pt = screenToVirtual(e.clientX, e.clientY);
+            appState.board.currentStroke.points.push(pt);
+            renderBoard();
+        }
+
+        function handleManualEnd() {
+            appState.board.isDrawingManual = false;
+            appState.board.currentStroke = null;
+        }
+
+        async function askAiAboutMyDrawing() {
+            const canvas = appState.board.canvas;
+            if (!canvas) return;
+            const dataUrl = canvas.toDataURL('image/png');
+            const base64 = dataUrl.split(',')[1];
+            await sendUserMessage('انظر لما كتبته أو رسمته على السبورة، افهمه واشرحه لي وصحّحه بالرسم ببطء.', base64);
+        }
+
+        /* =========================================================================
+           7. الدروس الجاهزة الفورية + محرك الدردشة بالذكاء الاصطناعي (Gemini)
+        ========================================================================= */
+        const PRESET_LESSONS = {
+            pythagoras: {
+                reply: 'يا هلا بك! أبشر بشرح نظرية فيثاغورس بأبسط طريقة ممكنة. خلك معي على السبورة وبنشوف كيف نحسب الوتر خطوة بخطوة.',
+                boardCommands: [
+                    {
+                        type: 'title', x: 500, y: 28, text: 'نظرية فيثاغورس في المثلث القائم',
+                        caption: 'يا هلا بك! اليوم بنفهم نظرية فيثاغورس بكل بساطة على السبورة.'
+                    },
+                    {
+                        type: 'triangle',
+                        points: [[110, 400], [390, 400], [110, 175]],
+                        rightAngle: true,
+                        color: '#2563eb',
+                        sideLabels: ['b = 4', 'c = ؟ (الوتر)', 'a = 3'],
+                        caption: 'شوف معي هذا المثلث قائم الزاوية، ضلعه الأول ثلاثة، وضلع القاعدة أربعة، ونبي نطلع طول الوتر.'
+                    },
+                    {
+                        type: 'step', x: 495, y: 120, w: 450, h: 86, number: 1, color: '#4f46e5',
+                        title: 'القاعدة الأساسية', text: 'مربع الوتر يساوي مجموع مربعي الضلعين القائمين.',
+                        caption: 'الخطوة الأولى، القاعدة تقول إن مربع الوتر يساوي مجموع مربعي الضلعين القائمين.'
+                    },
+                    {
+                        type: 'step', x: 495, y: 222, w: 450, h: 86, number: 2, color: '#0284c7',
+                        title: 'نعوّض بالأرقام', text: 'نربع الثلاثة تعطينا 9، ونربع الأربعة تعطينا 16.',
+                        caption: 'الحين نعوّض بالأرقام، ثلاثة تربيع تعطينا تسعة، وأربعة تربيع تعطينا ستة عشر.'
+                    },
+                    {
+                        type: 'step', x: 495, y: 324, w: 450, h: 86, number: 3, color: '#10b981',
+                        title: 'نجمع ونأخذ الجذر', text: 'مجموعهم 25، وجذر الـ 25 يساوي 5 وهو طول الوتر!',
+                        caption: 'نجمع تسعة مع ستة عشر يعطينا خمسة وعشرين، وجذر خمسة وعشرين يساوي خمسة، ويا سلام عليك طلع معنا الوتر!'
+                    },
+                    {
+                        type: 'equation', x: 260, y: 505, equation: 'c² = 3² + 4² = 25  ⇒  c = 5',
+                        caption: 'وهذي المعادلة النهائية قدامك، الوتر يساوي خمسة بكل سهولة.'
+                    }
+                ]
+            },
+            algebra: {
+                reply: 'حياك الله! المعادلات الجبرية أسهل مما تتصور. تعال نحل معادلة 2x + 4 = 12 مع بعض بهدوء على السبورة.',
+                boardCommands: [
+                    {
+                        type: 'title', x: 500, y: 28, text: 'حل المعادلة الجبرية خطوة بخطوة',
+                        caption: 'يا هلا بك! اليوم بنحل معادلة جبرية سهلة ونتعلم طريقتها بكل هدوء.'
+                    },
+                    {
+                        type: 'equation', x: 265, y: 175, equation: '2x + 4 = 12',
+                        caption: 'شوف المعادلة قدامنا، اثنين إكس زائد أربعة يساوي اثنا عشر، وهدفنا نخلي الإكس لحالها.'
+                    },
+                    {
+                        type: 'step', x: 495, y: 120, w: 450, h: 90, number: 1, color: '#4f46e5',
+                        title: 'نتخلص من الجمع', text: 'نطرح 4 من الطرفين عشان تبقى 2x في طرف لحالها.',
+                        caption: 'الخطوة الأولى، نتخلص من زائد أربعة، فـ نطرح أربعة من الطرفين عشان تظل المعادلة متوازنة.'
+                    },
+                    {
+                        type: 'equation', x: 265, y: 315, equation: '2x = 12 - 4 = 8',
+                        caption: 'اطرح أربعة من اثنا عشر يعطينا ثمانية، فـ تصير اثنين إكس يساوي ثمانية.'
+                    },
+                    {
+                        type: 'step', x: 495, y: 240, w: 450, h: 90, number: 2, color: '#0284c7',
+                        title: 'نقسم على المعامل', text: 'نقسم الطرفين على 2 عشان نطلع قيمة x الصافية.',
+                        caption: 'الخطوة الثانية، نقسم الطرفين على اثنين عشان نعرف قيمة الإكس الواحدة.'
+                    },
+                    {
+                        type: 'equation', x: 265, y: 465, equation: 'x = 8 ÷ 2 = 4  ✓', color: '#15803d',
+                        caption: 'ثمانية تقسيم اثنين يساوي أربعة، وبكذا طلعنا الحل الصحيح، إكس يساوي أربعة، ممتاز جداً!'
+                    }
+                ]
+            },
+            photosynthesis: {
+                reply: 'يا هلا بك! البناء الضوئي هو مصنع الغذاء في النبات. خلني أرسم لك المخطط ببطء عشان يرسخ في بالك.',
+                boardCommands: [
+                    {
+                        type: 'title', x: 500, y: 28, text: 'عملية البناء الضوئي في النبات',
+                        caption: 'يا هلا بك! اليوم بنشوف كيف النبات يصنع غذاءه بنفسه في عملية البناء الضوئي.'
+                    },
+                    {
+                        type: 'circle', x: 165, y: 205, r: 62, color: '#f59e0b', fill: 'rgba(245,158,11,0.16)', label: 'ضوء الشمس',
+                        caption: 'أول عنصر يحتاجه النبات هو طاقة ضوء الشمس.'
+                    },
+                    {
+                        type: 'box', x: 75, y: 335, w: 185, h: 74, color: '#0284c7', label: 'الماء + CO2',
+                        caption: 'ويمتص الجذر الماء من التربة، والأوراق تأخذ ثاني أكسيد الكربون من الهواء.'
+                    },
+                    {
+                        type: 'arrow', x1: 245, y1: 235, x2: 390, y2: 275, color: '#f59e0b', label: 'طاقة',
+                        caption: 'تنتقل هذي العناصر كلها إلى داخل الورقة الخضراء.'
+                    },
+                    {
+                        type: 'box', x: 400, y: 235, w: 205, h: 105, color: '#16a34a', fill: 'rgba(22,163,74,0.14)', label: 'الورقة الخضراء (الكلوروفيل)',
+                        caption: 'داخل الورقة الخضراء توجد مادة الكلوروفيل اللي تحوّل الضوء والماء والهواء إلى غذاء.'
+                    },
+                    {
+                        type: 'arrow', x1: 615, y1: 285, x2: 725, y2: 285, color: '#16a34a', label: 'ينتج',
+                        caption: 'وفي النهاية يطلع لنا ناتجين مهمين جداً للحياة على الأرض.'
+                    },
+                    {
+                        type: 'box', x: 735, y: 235, w: 215, h: 105, color: '#7c3aed', fill: 'rgba(124,58,237,0.12)', label: 'سكر الجلوكوز + الأكسجين O2',
+                        caption: 'الناتج هو سكر الجلوكوز غذاء للنبات، وغاز الأكسجين اللي نتنفسه إحنا يومياً!'
+                    }
+                ]
+            },
+            ai_basics: {
+                reply: 'موضوع رهيب! خلني أرسم لك ببساطة كيف الذكاء الاصطناعي يتعلّم ويفهم أسئلتك في ثلاث مراحل أساسية.',
+                boardCommands: [
+                    {
+                        type: 'title', x: 500, y: 28, text: 'كيف يعمل الذكاء الاصطناعي؟',
+                        caption: 'يا هلا بك! خلنا نفهم سوا كيف الذكاء الاصطناعي يتعلّم ويفكر بثلاث خطوات سهلة.'
+                    },
+                    {
+                        type: 'box', x: 720, y: 170, w: 220, h: 95, color: '#0284c7', label: '1. البيانات والتدريب',
+                        caption: 'أول مرحلة هي البيانات، نعطي النموذج ملايين النصوص والصور عشان يتعلم الأنماط.'
+                    },
+                    {
+                        type: 'arrow', x1: 710, y1: 218, x2: 620, y2: 218, color: '#6366f1',
+                        caption: 'بعدها تدخل البيانات للمرحلة الثانية.'
+                    },
+                    {
+                        type: 'box', x: 390, y: 170, w: 220, h: 95, color: '#7c3aed', fill: 'rgba(124,58,237,0.12)', label: '2. الشبكة العصبية',
+                        caption: 'الشبكة العصبية تحلّل العلاقات وتفهم المعنى العميق للسؤال مثل العقل الرقمي.'
+                    },
+                    {
+                        type: 'arrow', x1: 380, y1: 218, x2: 290, y2: 218, color: '#10b981',
+                        caption: 'وفي المرحلة الأخيرة تطلع النتيجة الذكية.'
+                    },
+                    {
+                        type: 'box', x: 60, y: 170, w: 220, h: 95, color: '#16a34a', fill: 'rgba(22,163,74,0.12)', label: '3. الفهم والإجابة',
+                        caption: 'يولّد لك إجابة دقيقة، أو يرسم لك على السبورة، أو يشرح لك بصوت طبيعي!'
+                    },
+                    {
+                        type: 'step', x: 180, y: 345, w: 640, h: 95, number: '✓', color: '#4f46e5',
+                        title: 'الخلاصة الذكية', text: 'كل ما زادت جودة البيانات والتدريب، صار الذكاء الاصطناعي أدق وأذكى في مساعدتك.',
+                        caption: 'وبكل بساطة، كل ما كانت البيانات أوضح والتدريب أقوى، صار الذكاء الاصطناعي أذكى في خدمتك.'
+                    }
+                ]
+            }
+        };
+
+        const TUTOR_SYSTEM_PROMPT = `أنت "المعلّم الذكي"، معلّم سعودي من الرياض خبير وودود جداً، تشرح بلهجة سعودية خليجية طبيعية وحلوة وسلسة كأنك تشرح لصديقك وجهاً لوجه — بدون أسلوب فصحى جامدة أو ترجمة حرفية.
+عندما يكون الرسم مفعّلاً، تقوم ببناء خطة رسم واضحة ومرتبة على سبورة أبعادها الافتراضية (العرض: 1000، الارتفاع: 620).
+
+أرجع دائماً كائن JSON صالح فقط بدون أي نص خارج الـ JSON بهذا الهيكل:
+{
+  "reply": "ردك الترحيبي والملخص في الدردشة بلهجة سعودية طبيعية.",
+  "boardCommands": [
+    // من 4 إلى 7 أوامر رسم مرتبة خطوة بخطوة بدون تداخل
+  ]
+}
+
+قواعد مهمة للسبورة (1000 × 620) والصوت السعودي:
+1. لا تضع عنصرين فوق بعض! وزّع العناصر بذكاء: العنوان في الأعلى (y=28)، الرسم التوضيحي على اليسار (x من 60 إلى 460)، والخطوات على اليمين (x=495، عرض w=450).
+2. مهم جداً للصوت السعودي الثابت: اجعل حقل "caption" في كل أمر جملة سعودية طبيعية وجميلة تُنطق أثناء حركة القلم، ولا تكتب داخل "caption" أي أرقام أو حروف إنجليزية إطلاقاً! اكتب الأرقام بالحروف العربية المنطوقة داخل caption فقط (مثال: "اثنين إكس زائد أربعة يساوي اثنا عشر")، بينما اكتب الأرقام والرموز بشكلها الرياضي الطبيعي داخل الحقول المرئية مثل text و equation و label و sideLabels.
+3. أنواع الأوامر المدعومة في boardCommands:
+   - title: { "type": "title", "x": 500, "y": 28, "text": "...", "caption": "..." }
+   - step: { "type": "step", "x": 495, "y": 120, "w": 450, "h": 88, "number": 1, "color": "#4f46e5", "title": "...", "text": "...", "caption": "..." }
+   - equation: { "type": "equation", "x": 260, "y": 480, "equation": "...", "caption": "..." }
+   - triangle: { "type": "triangle", "points": [[110,400],[390,400],[110,175]], "rightAngle": true, "color": "#2563eb", "sideLabels": ["...","...","..."], "caption": "..." }
+   - box: { "type": "box", "x": 100, "y": 200, "w": 200, "h": 85, "color": "#0284c7", "label": "...", "caption": "..." }
+   - circle: { "type": "circle", "x": 200, "y": 240, "r": 62, "color": "#10b981", "label": "...", "caption": "..." }
+   - arrow: { "type": "arrow", "x1": 260, "y1": 240, "x2": 390, "y2": 240, "color": "#f59e0b", "label": "...", "caption": "..." }
+   - text: { "type": "text", "x": 920, "y": 150, "w": 420, "size": 20, "color": "#1e293b", "text": "...", "caption": "..." }`;
+
+        function startQuickLesson(key) {
+            const lesson = PRESET_LESSONS[key];
+            if (!lesson) return;
+            switchMobileTab('board');
+            appendChatMessage('assistant', lesson.reply, true);
+            executeBoardCommands(lesson.boardCommands, true);
+        }
+
+        function appendChatMessage(role, text, showVoiceBtn = false) {
+            const container = document.getElementById('chat-messages');
+            if (!container) return;
+
+            const wrapper = document.createElement('div');
+            wrapper.className = role === 'user'
+                ? 'flex items-start justify-end gap-2 animate-fade-up'
+                : 'flex items-start gap-2.5 animate-fade-up';
+
+            if (role === 'user') {
+                const bubble = document.createElement('div');
+                bubble.className = 'bg-gradient-to-l from-indigo-600 to-violet-600 text-white rounded-2xl rounded-tl-sm px-3.5 py-2.5 max-w-[85%] text-xs sm:text-sm font-semibold leading-relaxed shadow-md';
+                bubble.textContent = text;
+                wrapper.appendChild(bubble);
+            } else {
+                const avatar = document.createElement('div');
+                avatar.className = 'w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-sm shrink-0 shadow-md';
+                avatar.textContent = '🤖';
+
+                const bubble = document.createElement('div');
+                bubble.className = 'bg-slate-800/95 border border-slate-700/80 rounded-2xl rounded-tr-sm p-3 max-w-[88%] text-xs sm:text-sm leading-relaxed text-slate-200';
+
+                const msgText = document.createElement('div');
+                msgText.className = 'whitespace-pre-line';
+                msgText.textContent = text;
+                bubble.appendChild(msgText);
+
+                if (showVoiceBtn) {
+                    const actions = document.createElement('div');
+                    actions.className = 'mt-2 pt-2 border-t border-slate-700/60 flex items-center gap-2';
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'text-[11px] font-bold text-emerald-300 hover:text-emerald-200 flex items-center gap-1';
+                    btn.textContent = '🎙️ اسمع بصوت سعودي';
+                    btn.onclick = () => speakSaudiText(text);
+                    actions.appendChild(btn);
+                    bubble.appendChild(actions);
+                }
+
+                wrapper.appendChild(avatar);
+                wrapper.appendChild(bubble);
+            }
+
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function safeParseAiJson(rawText) {
+            if (!rawText) return null;
+            const trimmed = rawText.trim();
+            try {
+                return JSON.parse(trimmed);
+            } catch (_) {}
+
+            const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+            if (fenceMatch) {
+                try {
+                    return JSON.parse(fenceMatch[1].trim());
+                } catch (_) {}
+            }
+
+            const firstBrace = trimmed.indexOf('{');
+            const lastBrace = trimmed.lastIndexOf('}');
+            if (firstBrace !== -1 && lastBrace > firstBrace) {
+                try {
+                    return JSON.parse(trimmed.slice(firstBrace, lastBrace + 1));
+                } catch (_) {}
+            }
+            return { reply: trimmed, boardCommands: [] };
+        }
+
+        function getLocalFallbackResponse(userText) {
+            const lower = userText.toLowerCase();
+            if (lower.includes('فيثاغورس') || lower.includes('مثلث')) return PRESET_LESSONS.pythagoras;
+            if (lower.includes('معادلة') || lower.includes('جبر') || lower.includes('2x')) return PRESET_LESSONS.algebra;
+            if (lower.includes('ضوئي') || lower.includes('نبات')) return PRESET_LESSONS.photosynthesis;
+            if (lower.includes('ذكاء') || lower.includes('ai')) return PRESET_LESSONS.ai_basics;
+
+            return {
+                reply: `أبشر يا غالي! هذا ملخص مرتب عن «${userText}» على السبورة (الوضع المحلي مفعّل — أضف مفتاح API من أيقونة 🔑 للحصول على شرح مخصص لأي سؤال).`,
+                boardCommands: [
+                    {
+                        type: 'title', x: 500, y: 30, text: userText.slice(0, 42),
+                        caption: `يا هلا بك! خلنا نلخص موضوع ${userText.slice(0, 35)} بشكل منظم على السبورة.`
+                    },
+                    {
+                        type: 'step', x: 180, y: 140, w: 640, h: 95, number: 1, color: '#4f46e5',
+                        title: 'الفكرة الرئيسية', text: 'نفهم المفهوم الأساسي ونربطه بمثال عملي من حياتنا اليومية.',
+                        caption: 'الخطوة الأولى، دايماً نبدأ بفهم الفكرة الأساسية وربطها بمثال قريب من واقعنا.'
+                    },
+                    {
+                        type: 'step', x: 180, y: 265, w: 640, h: 95, number: 2, color: '#0284c7',
+                        title: 'التطبيق خطوة بخطوة', text: 'نقسّم الموضوع لأجزاء صغيرة ونحلها بهدوء بدون استعجال.',
+                        caption: 'الخطوة الثانية، نقسم المسألة لخطوات بسيطة ونمشي عليها وحدة وحدة.'
+                    },
+                    {
+                        type: 'step', x: 180, y: 390, w: 640, h: 95, number: 3, color: '#10b981',
+                        title: 'المراجعة والتدريب', text: 'جرّب زر التدريب السريع في الأعلى عشان يثبت المفهوم مية بالميّة!',
+                        caption: 'والخطوة الأخيرة، جرّب التدريب السريع عشان تتأكد إنك أتقنت الدرس تماماً.'
+                    }
+                ]
+            };
+        }
+
+        function handleChatKeydown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleChatSubmit(e);
+            }
+        }
+
+        function sendSuggestedPrompt(text) {
+            sendUserMessage(text);
+        }
+
+        async function handleChatSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const text = (input.value || '').trim();
+            if (!text || appState.chat.isSending) return;
+            input.value = '';
+            await sendUserMessage(text);
+        }
+
+        async function sendUserMessage(text, attachedImageBase64 = null) {
+            if (appState.chat.isSending) return;
+
+            appState.chat.isSending = true;
+
+            const statusBar = document.getElementById('chat-status');
+            const sendBtn = document.getElementById('btn-send');
+            if (statusBar) statusBar.classList.remove('hidden');
+            if (sendBtn) sendBtn.disabled = true;
+
+            appendChatMessage('user', text);
+
+            const wantDraw = document.getElementById('auto-draw-toggle')?.checked !== false;
+
+            try {
+                if (appState.api.demoMode) {
+                    await new Promise(r => setTimeout(r, 450));
+                    const localData = getLocalFallbackResponse(text);
+                    appendChatMessage('assistant', localData.reply, true);
+                    if (wantDraw && localData.boardCommands?.length) {
+                        switchMobileTab('board');
+                        executeBoardCommands(localData.boardCommands, true);
+                    }
+                    return;
+                }
+
+                const userParts = [{
+                    text: wantDraw
+                        ? `${text}\n\n(ملاحظة: الرسم التلقائي مفعّل — أنشئ boardCommands واضحة ومنظمة للسبورة مع caption سعودي بدون أرقام أو إنجليزية).`
+                        : `${text}\n\n(ملاحظة: الرسم التلقائي متوقف — أرجع boardCommands كمصفوفة فارغة []).`
+                }];
+                if (attachedImageBase64) {
+                    userParts.push({
+                        inlineData: { mimeType: 'image/png', data: attachedImageBase64 }
+                    });
+                }
+
+                // الاحتفاظ بآخر 6 رسائل للسياق
+                const recentHistory = appState.chat.history.slice(-6);
+                const contents = [...recentHistory, { role: 'user', parts: userParts }];
+
+                const payload = {
+                    contents,
+                    systemInstruction: { parts: [{ text: TUTOR_SYSTEM_PROMPT }] },
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        temperature: 0.7
+                    }
+                };
+
+                const res = await fetchWithRetry(getGeminiTextEndpoint(), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                }, 2);
+
+                const rawReply = res?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                const parsed = safeParseAiJson(rawReply);
+                const replyText = parsed?.reply || 'أبشر! شوف الشرح قدامك على السبورة.';
+                const commands = Array.isArray(parsed?.boardCommands) ? parsed.boardCommands : [];
+
+                appState.chat.history.push(
+                    { role: 'user', parts: [{ text }] },
+                    { role: 'model', parts: [{ text: replyText }] }
+                );
+
+                appendChatMessage('assistant', replyText, true);
+
+                if (wantDraw && commands.length > 0) {
+                    switchMobileTab('board');
+                    executeBoardCommands(commands, true);
+                } else if (appState.voice.enabled) {
+                    speakSaudiText(replyText);
+                }
+            } catch (err) {
+                const isAuthErr = err && (err.status === 400 || err.status === 401 || err.status === 403);
+                if (isAuthErr) {
+                    appendChatMessage('assistant', 'يبدو إنك فتحت الملف المحمّل بدون مفتاح API! اضغط على أيقونة المفتاح 🔑 في الأعلى لإضافة مفتاح Gemini المجاني، أو فعّل «الوضع التجريبي المحلي» لتجربة الدروس فوراً.');
+                    showToast('أضف مفتاح Gemini API من أيقونة 🔑 أو فعّل الوضع المحلي', 'warn');
+                } else {
+                    appendChatMessage('assistant', 'عذراً يا غالي، صار انقطاع مؤقت في الاتصال بالذكاء الاصطناعي. جرّب مرة ثانية أو افتح إعدادات 🔑.');
+                    showToast('تعذّر الاتصال بالذكاء الاصطناعي — حاول مرة أخرى', 'error');
+                }
+            } finally {
+                appState.chat.isSending = false;
+                if (statusBar) statusBar.classList.add('hidden');
+                if (sendBtn) sendBtn.disabled = false;
+            }
+        }
+
+        /* =========================================================================
+           8. نظام التدريب السريع (5 أسئلة تفاعلية + تحدي السبورة)
+        ========================================================================= */
+        function openTrainingModal() {
+            document.getElementById('training-modal').classList.remove('hidden');
+            resetTrainingViews();
+        }
+
+        function closeTrainingModal() {
+            document.getElementById('training-modal').classList.add('hidden');
+        }
+
+        function setTrainTopic(topic) {
+            document.getElementById('train-topic-input').value = topic;
+        }
+
+        function resetTrainingViews() {
+            document.getElementById('train-setup-view').classList.remove('hidden');
+            document.getElementById('train-loading-view').classList.add('hidden');
+            document.getElementById('train-quiz-view').classList.add('hidden');
+            document.getElementById('train-result-view').classList.add('hidden');
+        }
+
+        function getLocalDemoQuiz(topic) {
+            return [
+                {
+                    question: `في مثلث قائم الزاوية ضلعاه القائمان 3 و 4، كم يساوي طول الوتر؟`,
+                    options: ['5', '7', '12', '25'],
+                    correctIndex: 0,
+                    hint: 'ربّع الثلاثة والأربعة واجمعهم، ثم خذ الجذر التربيعي.',
+                    explanation: 'لأن 3² + 4² = 9 + 16 = 25، وجذر 25 يساوي 5.'
+                },
+                {
+                    question: 'ما قيمة x في المعادلة: 2x + 4 = 12 ؟',
+                    options: ['2', '4', '6', '8'],
+                    correctIndex: 1,
+                    hint: 'اطرح 4 من الطرفين أولاً ثم اقسم على 2.',
+                    explanation: 'نطرح 4 فيبقى 2x = 8، ثم نقسم على 2 فتكون x = 4.'
+                },
+                {
+                    question: 'ما الغاز الذي ينتجه النبات أثناء عملية البناء الضوئي؟',
+                    options: ['النيتروجين', 'ثاني أكسيد الكربون', 'الأكسجين', 'الهيليوم'],
+                    correctIndex: 2,
+                    hint: 'هو نفس الغاز الضروري لتنفس الإنسان.',
+                    explanation: 'النبات يأخذ ثاني أكسيد الكربون ويطلق الأكسجين مع صنع غذائه.'
+                },
+                {
+                    question: `أي خطوة تساعدك أكثر في إتقان «${topic || 'أي درس'}» بسرعة؟`,
+                    options: ['الحفظ بدون فهم', 'التقسيم لخطوات والتدريب العملي', 'تأجيل المراجعة', 'تجاهل الأمثلة'],
+                    correctIndex: 1,
+                    hint: 'العقل يتعلم أسرع بالتدرج والممارسة.',
+                    explanation: 'تقسيم المفهوم لخطوات واضحة والتدريب عليها يرسخ الفهم 100%.'
+                },
+                {
+                    question: 'إذا كان محيط مربع يساوي 20 سم، فكم طول الضلع الواحد؟',
+                    options: ['4 سم', '5 سم', '10 سم', '8 سم'],
+                    correctIndex: 1,
+                    hint: 'المربع له 4 أضلاع متساوية.',
+                    explanation: 'نقسم المحيط 20 على 4 أضلاع فيكون طول كل ضلع 5 سم.'
+                }
+            ];
+        }
+
+        async function startQuickQuiz() {
+            const topic = (document.getElementById('train-topic-input').value || '').trim() || 'الرياضيات والعلوم العامة';
+            appState.training.topic = topic;
+
+            document.getElementById('train-setup-view').classList.add('hidden');
+            document.getElementById('train-loading-view').classList.remove('hidden');
+
+            let questions = [];
+            try {
+                if (appState.api.demoMode) {
+                    await new Promise(r => setTimeout(r, 400));
+                    questions = getLocalDemoQuiz(topic);
+                } else {
+                    const payload = {
+                        contents: [{
+                            parts: [{
+                                text: `أنشئ 5 أسئلة اختيار من متعدد باللغة العربية الواضحة حول الموضوع التالي: "${topic}".
+أرجع JSON فقط كقائمة مصفوفة من 5 كائنات بهذا الشكل الدقيق:
+[{"question":"...","options":["...","...","...","..."],"correctIndex":0,"hint":"...","explanation":"..."}]`
+                            }]
+                        }],
+                        generationConfig: {
+                            responseMimeType: "application/json",
+                            temperature: 0.6
+                        }
+                    };
+                    const res = await fetchWithRetry(getGeminiTextEndpoint(), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    }, 2);
+                    const raw = res?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+                    const parsed = safeParseAiJson(raw);
+                    questions = Array.isArray(parsed) ? parsed : (parsed?.questions || []);
+                    if (!questions.length) questions = getLocalDemoQuiz(topic);
+                }
+            } catch (_) {
+                questions = getLocalDemoQuiz(topic);
+                showToast('تم تحميل أسئلة تدريب جاهزة لتعمل فوراً ⚡', 'info');
+            }
+
+            appState.training.questions = questions.slice(0, 5);
+            appState.training.currentIndex = 0;
+            appState.training.score = 0;
+            appState.training.streak = 0;
+
+            document.getElementById('train-loading-view').classList.add('hidden');
+            document.getElementById('train-quiz-view').classList.remove('hidden');
+            renderCurrentQuizQuestion();
+        }
+
+        function renderCurrentQuizQuestion() {
+            const idx = appState.training.currentIndex;
+            const total = appState.training.questions.length;
+            const q = appState.training.questions[idx];
+            if (!q) return;
+
+            appState.training.answered = false;
+            document.getElementById('quiz-progress-text').textContent = `السؤال ${idx + 1} من ${total}`;
+            document.getElementById('quiz-streak-text').textContent = `🔥 سلسلة: ${appState.training.streak}`;
+            document.getElementById('quiz-progress-bar').style.width = `${((idx + 1) / total) * 100}%`;
+            document.getElementById('quiz-question-box').textContent = q.question;
+
+            const fb = document.getElementById('quiz-feedback');
+            fb.classList.add('hidden');
+            fb.textContent = '';
+
+            const btnNext = document.getElementById('btn-quiz-next');
+            btnNext.classList.add('hidden');
+            btnNext.textContent = idx === total - 1 ? 'عرض النتيجة 🏆' : 'السؤال التالي ⬅️';
+
+            const optsEl = document.getElementById('quiz-options');
+            optsEl.innerHTML = '';
+            (q.options || []).forEach((optText, i) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'w-full text-right px-4 py-3 rounded-2xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-700 text-xs sm:text-sm font-bold text-slate-100 transition-all active:scale-[0.99]';
+                btn.textContent = optText;
+                btn.onclick = () => selectQuizOption(i);
+                optsEl.appendChild(btn);
+            });
+        }
+
+        function selectQuizOption(selectedIndex) {
+            if (appState.training.answered) return;
+            appState.training.answered = true;
+
+            const q = appState.training.questions[appState.training.currentIndex];
+            const buttons = document.querySelectorAll('#quiz-options button');
+            const isCorrect = selectedIndex === q.correctIndex;
+
+            buttons.forEach((b, i) => {
+                b.disabled = true;
+                if (i === q.correctIndex) {
+                    b.className = 'w-full text-right px-4 py-3 rounded-2xl bg-emerald-500/20 border-2 border-emerald-500 text-xs sm:text-sm font-extrabold text-emerald-200';
+                } else if (i === selectedIndex && !isCorrect) {
+                    b.className = 'w-full text-right px-4 py-3 rounded-2xl bg-rose-500/20 border-2 border-rose-500 text-xs sm:text-sm font-bold text-rose-200';
+                } else {
+                    b.className = 'w-full text-right px-4 py-3 rounded-2xl bg-slate-800/40 border border-slate-800 text-xs sm:text-sm text-slate-500';
+                }
+            });
+
+            const fb = document.getElementById('quiz-feedback');
+            fb.classList.remove('hidden');
+
+            if (isCorrect) {
+                appState.training.score += 1;
+                appState.training.streak += 1;
+                addXp(25);
+                fb.className = 'rounded-2xl p-3.5 text-xs sm:text-sm font-bold bg-emerald-500/15 border border-emerald-500/35 text-emerald-200';
+                fb.textContent = `✅ كفو عليك! إجابة صحيحة. ${q.explanation || ''}`;
+            } else {
+                appState.training.streak = 0;
+                fb.className = 'rounded-2xl p-3.5 text-xs sm:text-sm font-bold bg-rose-500/15 border border-rose-500/35 text-rose-200';
+                fb.textContent = `❌ ولا يهمك، تتعلّمها الحين! ${q.explanation || ''}`;
+            }
+
+            document.getElementById('quiz-streak-text').textContent = `🔥 سلسلة: ${appState.training.streak}`;
+            document.getElementById('btn-quiz-next').classList.remove('hidden');
+        }
+
+        function showQuizHint() {
+            const q = appState.training.questions[appState.training.currentIndex];
+            if (!q) return;
+            showToast(`💡 تلميح: ${q.hint || 'فكّر في الخطوة الأساسية للدرس.'}`, 'info');
+        }
+
+        function explainCurrentQuizOnBoard() {
+            const q = appState.training.questions[appState.training.currentIndex];
+            if (!q) return;
+            closeTrainingModal();
+            sendUserMessage(`اشرح لي هذا السؤال بالرسم ببطء على السبورة: ${q.question}`);
+        }
+
+        function nextQuizQuestion() {
+            appState.training.currentIndex += 1;
+            if (appState.training.currentIndex >= appState.training.questions.length) {
+                document.getElementById('train-quiz-view').classList.add('hidden');
+                document.getElementById('train-result-view').classList.remove('hidden');
+                const total = appState.training.questions.length;
+                const score = appState.training.score;
+                document.getElementById('quiz-result-title').textContent =
+                    score >= total - 1 ? 'مبدع جداً! ما شاء الله عليك 🌟' : 'محاولة حلوة! تقدر تجيب الدرجة الكاملة 💪';
+                document.getElementById('quiz-result-summary').textContent =
+                    `أجبت على ${score} من أصل ${total} أسئلة بشكل صحيح، ورصيدك الآن ${appState.training.xp} نقطة XP.`;
+                if (appState.voice.enabled) {
+                    speakSaudiText(`يا سلام عليك! خلّصت التدريب السريع وجبت ${score} من ${total}.`);
+                }
+            } else {
+                renderCurrentQuizQuestion();
+            }
+        }
+
+        async function startBoardChallenge() {
+            const topic = (document.getElementById('train-topic-input').value || '').trim() || 'المعادلات الجبرية';
+            closeTrainingModal();
+            switchMobileTab('board');
+            await sendUserMessage(`اعمل لي تحدي تدريب سريع على السبورة حول "${topic}": ارسم المسألة فقط ببطء واطلب مني أكتب الحل في الدردشة قبل ما تكشف الجواب.`);
+        }
+
+        function addXp(amount) {
+            appState.training.xp += amount;
+            const el = document.getElementById('xp-count');
+            if (el) el.textContent = String(appState.training.xp);
+        }
+
+        /* =========================================================================
+           9. تبديل التبويبات على الجوال + حفظ واسترجاع الإعدادات
+        ========================================================================= */
+        function switchMobileTab(tab) {
+            if (window.innerWidth >= 1024) return;
+            const boardPanel = document.getElementById('panel-board');
+            const chatPanel = document.getElementById('panel-chat');
+            const tabBoard = document.getElementById('tab-board');
+            const tabChat = document.getElementById('tab-chat');
+
+            if (tab === 'board') {
+                boardPanel.classList.remove('hidden');
+                boardPanel.classList.add('flex');
+                chatPanel.classList.add('hidden');
+                chatPanel.classList.remove('flex');
+                tabBoard.className = 'py-2 rounded-xl text-xs font-extrabold bg-indigo-600 text-white shadow-sm transition-all';
+                tabChat.className = 'py-2 rounded-xl text-xs font-bold bg-slate-800/80 text-slate-300 hover:text-white transition-all';
+                setTimeout(resizeCanvas, 40);
+            } else {
+                chatPanel.classList.remove('hidden');
+                chatPanel.classList.add('flex');
+                boardPanel.classList.add('hidden');
+                boardPanel.classList.remove('flex');
+                tabChat.className = 'py-2 rounded-xl text-xs font-extrabold bg-indigo-600 text-white shadow-sm transition-all';
+                tabBoard.className = 'py-2 rounded-xl text-xs font-bold bg-slate-800/80 text-slate-300 hover:text-white transition-all';
+            }
+        }
+
+        function updateVoiceStatusNote() {
+            const note = document.getElementById('voice-status-note');
+            if (!note) return;
+            const hasKey = !!getActiveApiKey();
+            const bestLocal = pickBestSaudiBrowserVoice();
+            if (hasKey && appState.voice.engine !== 'browser_sa') {
+                note.textContent = '✅ مفتاح Gemini محفوظ: سيعمل صوت الذكاء الاصطناعي السعودي الفائق مباشرة حتى على الملف المحمّل.';
+            } else if (isDownloadedHtmlFile() && !hasKey) {
+                note.textContent = bestLocal
+                    ? `🎙️ مفتوح كملف محمّل بدون مفتاح: يعمل الآن بالصوت العربي المحلي (${bestLocal.name}). أضف مفتاح Gemini أعلاه لصوت AI السعودي الفائق.`
+                    : '🎙️ مفتوح كملف محمّل بدون مفتاح: سيتم استخدام نطق المتصفح العربي (ar-SA). أضف مفتاح Gemini أعلاه لصوت AI السعودي الفائق.';
+            } else {
+                note.textContent = '✅ جاهز للعمل بصوت Gemini السعودي الفائق مع احتياطي محلي تلقائي.';
+            }
+        }
+
+        function openSettingsModal() {
+            document.getElementById('api-key-input').value = appState.api.userKey || '';
+            document.getElementById('model-select').value = appState.api.model || 'gemini-3-flash-preview';
+            document.getElementById('voice-engine-select').value = appState.voice.engine || 'auto';
+            document.getElementById('demo-mode-checkbox').checked = !!appState.api.demoMode;
+            updateVoiceStatusNote();
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function saveSettings() {
+            appState.api.userKey = (document.getElementById('api-key-input').value || '').trim();
+            appState.api.model = document.getElementById('model-select').value || 'gemini-3-flash-preview';
+            appState.voice.engine = document.getElementById('voice-engine-select').value || 'auto';
+            appState.api.demoMode = document.getElementById('demo-mode-checkbox').checked;
+            appState.voice.sessionFallbackToBrowser = false;
+            appState.voice.notifiedFallback = false;
+
+            try {
+                localStorage.setItem('smart_tutor_key', appState.api.userKey);
+                localStorage.setItem('smart_tutor_model', appState.api.model);
+                localStorage.setItem('smart_tutor_voice_engine', appState.voice.engine);
+                localStorage.setItem('smart_tutor_demo', appState.api.demoMode ? '1' : '0');
+            } catch (_) {}
+
+            updateDemoPill();
+            closeSettingsModal();
+            showToast('تم حفظ الإعدادات بنجاح ✓', 'success');
+        }
+
+        function loadSavedSettings() {
+            try {
+                appState.api.userKey = localStorage.getItem('smart_tutor_key') || '';
+                appState.api.model = localStorage.getItem('smart_tutor_model') || 'gemini-3-flash-preview';
+                appState.voice.engine = localStorage.getItem('smart_tutor_voice_engine') || 'auto';
+                appState.api.demoMode = localStorage.getItem('smart_tutor_demo') === '1';
+            } catch (_) {}
+            updateDemoPill();
+        }
+
+        function updateDemoPill() {
+            const pill = document.getElementById('demo-mode-pill');
+            if (!pill) return;
+            if (appState.api.demoMode) pill.classList.remove('hidden');
+            else pill.classList.add('hidden');
+        }
+
+        /* =========================================================================
+           10. تهيئة التطبيق عند اكتمال تحميل الصفحة
+        ========================================================================= */
+        window.onload = function () {
+            loadSavedSettings();
+            initBrowserVoices();
+            initCanvas();
+
+            window.addEventListener('resize', () => {
+                if (window.innerWidth >= 1024) {
+                    const boardPanel = document.getElementById('panel-board');
+                    const chatPanel = document.getElementById('panel-chat');
+                    if (boardPanel) {
+                        boardPanel.classList.remove('hidden');
+                        boardPanel.classList.add('flex');
+                    }
+                    if (chatPanel) {
+                        chatPanel.classList.remove('hidden');
+                        chatPanel.classList.add('flex');
+                    }
+                }
+                resizeCanvas();
+            });
+        };
+    </script>
+</body>
+</html>
